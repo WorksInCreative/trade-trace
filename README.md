@@ -5,8 +5,9 @@
 
 ```bash
 uv sync                                                   # один раз
-uv run pytest -q                                          # 63 теста
+uv run pytest -q                                          # 65 тестов
 uv run python -m tradetrace.metric --n 1000 --show-fp     # метрика на синтетике
+uv run python -m tradetrace.pdf_roundtrip --n 300         # JSON и PDF дают одно и то же?
 uv run uvicorn tradetrace.api:app --reload --port 8000    # API + сайт на http://localhost:8000
 ```
 
@@ -20,11 +21,29 @@ uv run uvicorn tradetrace.api:app --reload --port 8000    # API + сайт на 
 | `tradetrace/generator.py` | синтетические пакеты: 36 типов ошибок (из них 6 тонких) + 16 допустимых отличий |
 | `tradetrace/metric.py` | найдено / пропущено / ложные срабатывания, интервалы Вильсона |
 | `tradetrace/extract.py` | разбор MT700 (SWIFT) кодом; рендер MT700 для демо |
+| `tradetrace/pdfgen.py` | пакет → PDF-документы (инвойс с таблицей, упак. лист, СМГС, сертификат, ГТД, контракт) |
+| `tradetrace/pdf_extract.py` | PDF с текстовым слоем → поля с координатами (`bbox`) для подсветки на странице |
+| `tradetrace/pdf_roundtrip.py` | проверка извлечения: JSON напрямую vs JSON → PDF → извлечение |
 | `tradetrace/demo.py` | 9 сценариев из макета на фиксированных данных |
 | `tradetrace/llm.py` | необязательный локальный ИИ (Ollama): поясняет спорное описание товара, статус не меняет |
 | `tradetrace/api.py` | HTTP API для сайта |
 | `reference/*.json` | станции, эталон цен (**синтетический**), курсы, учебный санкционный список |
 | `tools/build_prices.py` | заменить эталон цен данными UN Comtrade |
+
+## PDF
+
+```bash
+# демо-документы сценария: /api/scenarios/swap/doc/invoice.pdf  (или .png?scale=1.5 для подсветки)
+curl -F files=@invoice.pdf -F files=@packing.pdf -F files=@waybill.pdf -F files=@origin_cert.pdf \
+     -F files=@mt700.txt -F presented=2026-10-06 localhost:8000/api/check/files
+```
+
+Поле находится по подписи (всё до двоеточия), а не по координатам. У каждого значения `conf` и
+`src.bbox = [x0, top, x1, bottom]` в пунктах PDF; на картинке `.png?scale=s` место поля — `bbox × s`.
+Скан без текстового слоя и битый файл дают понятную ошибку 422, сервер не падает.
+
+Ограничение: читаются документы в нашей вёрстке (подписи «English / Русский:»). Документы другой
+вёрстки и фото с телефона — через OCR и локальную модель, это следующий шаг.
 
 ## Вердикты
 
@@ -107,7 +126,7 @@ uv run uvicorn tradetrace.api:app --reload --port 8000    # API + сайт на 
 ### Какой ИИ использовать
 На этом ноутбуке нет видеокарты (Intel UHD), 15 ГБ памяти. Поэтому:
 
-1. **Основной путь без ИИ.** MT700 и текстовые PDF разбираются кодом (MT700 — `extract.py`; PDF — `pdfplumber`, `uv sync --extra pdf`). Это быстро и не выдумывает цифры.
+1. **Основной путь без ИИ.** MT700 и текстовые PDF разбираются кодом (MT700 — `extract.py`; PDF — `pdfplumber`, уже в зависимостях). Это быстро и не выдумывает цифры.
 2. **Сканы — OCR.** Tesseract с языками `rus+eng+uzb` (`pacman -S tesseract tesseract-data-rus tesseract-data-eng tesseract-data-uzb`). Каждое поле получает `conf`, и правило X02 (сумма прописью = цифрами) ловит ошибки распознавания.
 3. **Локальная языковая модель — только для смысла текста** (R03, описание товара), через Ollama:
    `ollama serve` → `ollama pull qwen2.5:7b-instruct` → `TT_LLM_MODEL=qwen2.5:7b-instruct uv run uvicorn ...`.

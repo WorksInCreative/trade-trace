@@ -5,11 +5,11 @@ description = "IZ Trade Trace: детерминированная проверк
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115",
+  "pdfplumber>=0.11.11",
+  "python-multipart>=0.0.34",
+  "reportlab>=5.1.3",
   "uvicorn>=0.30",
 ]
-
-[project.optional-dependencies]
-pdf = ["pdfplumber>=0.11"]
 
 [dependency-groups]
 dev = [

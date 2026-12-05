@@ -124,3 +124,21 @@ def test_empty_package_is_never_paid():
     assert check({"package_id": "E", "docs": []}, ref)["verdict"] == "review"
     only_inv = {"package_id": "I", "docs": [{"type": "invoice", "fields": {"total": 100, "currency": "USD"}}]}
     assert check(only_inv, ref)["verdict"] == "review"
+
+
+def test_pdf_roundtrip_demo_and_mutations(gen):
+    """JSON → PDF → извлечение → те же поля и тот же вердикт; битый файл — понятная ошибка."""
+    from tradetrace.pdf_roundtrip import field_diffs, via_pdf
+    g, ref = gen
+    for m in ["", "b_numbers", "b_dates", "b_buyer_cyr", "b_invoice_ru", "goods_swap", "partial", "words"]:
+        pkg, _, _ = g.make_valid(f"PDF-{m}", [m] if m else [])
+        ext = via_pdf(pkg)
+        assert not field_diffs(pkg, ext), (m, field_diffs(pkg, ext))
+        a, b = check(pkg, ref), check(ext, ref)
+        assert a["verdict"] == b["verdict"] and fired(a) == fired(b), (m, fired(a), fired(b))
+
+
+def test_broken_pdf_is_clear_error():
+    from tradetrace.pdf_extract import extract_pdf
+    with pytest.raises(ValueError, match="повреждён"):
+        extract_pdf(b"%PDF-1.4\n%%EOF", "broken.pdf")
