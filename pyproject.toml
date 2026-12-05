@@ -1,0 +1,24 @@
+[project]
+name = "tradetrace"
+version = "0.1.0"
+description = "IZ Trade Trace: детерминированная проверка пакетов документов внешнеторговой сделки"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+pdf = ["pdfplumber>=0.11"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

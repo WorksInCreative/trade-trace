@@ -1,0 +1,12 @@
+{
+  "_note": "Справочник пунктов: название/станция → город. В продукте заменить на коды станций ЕСР (ОСЖД) и UN/LOCODE.",
+  "places": [
+    {"code": "CN-XIY", "city": "Сиань", "names": ["xian", "xi an", "сиань", "西安", "xinzhu", "синьчжу", "xian international port", "xian intl port"]},
+    {"code": "CN-URC", "city": "Урумчи", "names": ["urumqi", "урумчи", "乌鲁木齐", "urumqi north", "урумчи-северный"]},
+    {"code": "CN-CTU", "city": "Чэнду", "names": ["chengdu", "чэнду", "ченду", "成都", "chengdu qingbaijiang", "цинбайцзян"]},
+    {"code": "KZ-KHG", "city": "Хоргос / Алтынколь", "names": ["khorgos", "horgos", "хоргос", "霍尔果斯", "altynkol", "алтынколь"]},
+    {"code": "UZ-TAS", "city": "Ташкент", "names": ["tashkent", "toshkent", "ташкент", "chukursay", "chukursoy", "чукурсай", "tashkent tovarniy", "ташкент-товарный", "ташкент товарный", "sergeli", "сергели"]},
+    {"code": "UZ-SKD", "city": "Самарканд", "names": ["samarkand", "samarqand", "самарканд"]},
+    {"code": "UZ-AZN", "city": "Андижан", "names": ["andijan", "andijon", "андижан"]}
+  ]
+}

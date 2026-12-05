@@ -1,0 +1,8 @@
+{
+  "_note": "УЧЕБНЫЙ список, все названия вымышлены. Реальные списки: положить sdn.csv (OFAC) в reference/sanctions/ — загрузчик подхватит.",
+  "entries": [
+    {"name": "Northwind Dual Trading FZE", "list": "DEMO-OFAC", "program": "demo"},
+    {"name": "Orion Marine Logistics LLC", "list": "DEMO-EU", "program": "demo"},
+    {"name": "Kestrel Industrial Supply Limited", "list": "DEMO-UN", "program": "demo"}
+  ]
+}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.~lock.*#
+.env
+# реальные документы клиентов и санкционные выгрузки в git не кладём
+data/
+reference/sanctions/

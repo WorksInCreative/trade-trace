@@ -1,0 +1,422 @@
+<title>IZ Trade Trace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: одна колонка для чтения (~70ch); вверху штамп проекта и переключатель языка, ниже разделы по порядку объяснения: сделка → проблема → решение → метрика → ИИ → вопросы */
+:root {
+  --bg: #E8ECF1; --surface: #F8FAFC; --ink: #142030; --muted: #556373; --line: #C8D1DB;
+  --accent: #2F45C6; --accent-soft: #DDE2FA;
+  --ok: #1F8A5B; --ok-soft: #D8F0E4; --warn: #9A6514; --warn-soft: #F8EBD3; --bad: #C8372D; --bad-soft: #F8DCD9;
+  --f-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E141C; --surface: #16202B; --ink: #E5ECF4; --muted: #93A1B2; --line: #2A3746;
+  --accent: #8E9CFF; --accent-soft: #232C55;
+  --ok: #4CC38A; --ok-soft: #15382A; --warn: #E2A64A; --warn-soft: #3A2C14; --bad: #FF6B5E; --bad-soft: #451D1A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E141C; --surface: #16202B; --ink: #E5ECF4; --muted: #93A1B2; --line: #2A3746;
+  --accent: #8E9CFF; --accent-soft: #232C55;
+  --ok: #4CC38A; --ok-soft: #15382A; --warn: #E2A64A; --warn-soft: #3A2C14; --bad: #FF6B5E; --bad-soft: #451D1A; color-scheme: dark }
+
+html[data-lang="ru"] [lang="uz"], html[data-lang="uz"] [lang="ru"] { display: none !important; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 22px; font-weight: 700; }
+h3 { font-size: 16px; font-weight: 500; }
+p { margin: 0; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+section { display: grid; gap: 16px; }
+.kicker { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lead { font-size: 18px; max-width: 62ch; }
+.prose { display: grid; gap: 12px; max-width: 68ch; }
+
+header { display: grid; gap: 16px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.stamp { font-family: var(--f-mono); font-size: 12px; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 4px; padding: 4px 8px; transform: rotate(-2deg); display: inline-block; }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.lang button { font: 600 14px var(--f-body); color: var(--muted); background: transparent; border: 0; padding: 8px 14px; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.lang button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+
+/* сделка: участники и поток */
+.deal { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; }
+.party { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 2px; text-align: center; }
+.party b { font-family: var(--f-display); font-weight: 500; font-size: 15px; }
+.party small { color: var(--muted); font-size: 13px; }
+.party.bank { border-color: var(--accent); background: var(--accent-soft); }
+.arrow { font-family: var(--f-mono); color: var(--muted); font-size: 12px; text-align: center; }
+@media (max-width: 640px) { .deal { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); } }
+
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.tbl table { min-width: 560px; }
+
+.layers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .layers { grid-template-columns: 1fr; } }
+.layer { border-left: 4px solid var(--line); }
+.layer.l1 { border-left-color: var(--accent); } .layer.l2 { border-left-color: var(--warn); }
+.layer.l3 { border-left-color: var(--bad); } .layer.l4 { border-left-color: var(--ink); }
+.layer .n { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.layer p { font-size: 15px; }
+.callout { background: var(--bad-soft); color: var(--ink); border-radius: 8px; padding: 12px 14px; font-size: 15px; }
+.callout.ok { background: var(--ok-soft); }
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 720px) { .steps { grid-template-columns: 1fr; } }
+.step .k { font-family: var(--f-mono); font-size: 12px; color: var(--accent); }
+.step p { font-size: 15px; color: var(--muted); }
+
+.pill { display: inline-block; font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.p-ok { background: var(--ok-soft); color: var(--ok); } .p-warn { background: var(--warn-soft); color: var(--warn); }
+.p-bad { background: var(--bad-soft); color: var(--bad); } .p-flag { background: var(--ink); color: var(--surface); }
+.p-hold { background: var(--accent-soft); color: var(--accent); }
+
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .nums { grid-template-columns: 1fr; } }
+.num b { font-family: var(--f-display); font-size: 28px; font-weight: 700; display: block; }
+.num.weak b { color: var(--warn); }
+.num p { font-size: 14px; color: var(--muted); }
+
+.yes-no { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .yes-no { grid-template-columns: 1fr; } }
+.yes-no ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 15px; }
+.yes h3 { color: var(--ok); } .no h3 { color: var(--bad); }
+.win { color: var(--ok); font-weight: 600; } .lose { color: var(--bad); font-weight: 600; }
+
+.pitch { font-family: var(--f-display); font-weight: 500; font-size: 18px; line-height: 1.5; border-left: 4px solid var(--accent); padding-left: 16px; max-width: 64ch; }
+ol.q { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.note { font-size: 13px; color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .9em; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="top">
+      <span class="stamp">IZ · izni ko'r — видеть след</span>
+      <div class="lang" role="group" aria-label="Til / Язык">
+        <button type="button" id="b-uz" data-l="uz" aria-pressed="true">O'zbekcha</button>
+        <button type="button" id="b-ru" data-l="ru" aria-pressed="false">Русский</button>
+      </div>
+    </div>
+    <h1>IZ Trade Trace</h1>
+    <p class="lead" lang="uz">Tashqi savdo bitimi hujjatlarini tekshirish tizimi. Markaziy bankning 5-topshirig'i: «Xalqaro savdo operatsiyalarida hujjatlarni sun'iy intellekt yordamida tekshirish va xavflarni baholash». Bu sahifa jamoa va mentor uchun: muammo nimada, loyiha nima qiladi va sun'iy intellekt qayerda kerak.</p>
+    <p class="lead" lang="ru">Система проверки пакета документов внешнеторговой сделки. Задача ЦБ №5: «ИИ-проверка документов и оценка рисков в операциях международной торговли». Эта страница для команды и ментора: в чём проблема, что делает проект и где нужен ИИ.</p>
+  </header>
+
+  <!-- 1. Сделка -->
+  <section aria-labelledby="h1s">
+    <span class="kicker"><span lang="uz">1 · Bitim qanday tuzilgan</span><span lang="ru">1 · Как устроена сделка</span></span>
+    <h2 id="h1s"><span lang="uz">Bank tovarni ko'rmaydi. U faqat qog'ozlarni ko'radi</span><span lang="ru">Банк не видит товар. Он видит только бумаги</span></h2>
+    <div class="prose">
+      <p lang="uz">Misol: Toshkentdagi «Toshkent Nasos Servis» MChJ Xitoyning Sian shahridagi zavoddan 100 ta gidravlik nasosni 45 500 AQSh dollariga sotib oladi. Nasoslar poyezdda Xorgos orqali keladi. Sotuvchi pulni olmay qolishdan qo'rqadi, xaridor esa tovarni olmay qolishdan qo'rqadi. Ular o'rtasida bank turadi va butun bitim hujjatlarga tayanadi.</p>
+      <p lang="ru">Пример: ООО «Тошкент Насос Сервис» в Ташкенте покупает 100 гидравлических насосов у завода в Сиане (Китай) за 45 500 USD. Насосы едут поездом через Хоргос. Продавец боится отгрузить и не получить деньги, покупатель боится заплатить и не получить товар. Между ними банк, и вся сделка держится на документах.</p>
+    </div>
+    <div class="deal">
+      <div class="party"><b lang="uz">Eksportchi</b><b lang="ru">Экспортёр</b><small lang="uz">Xitoydagi zavod</small><small lang="ru">завод в Китае</small></div>
+      <div class="arrow"><span lang="uz">hujjatlar →</span><span lang="ru">документы →</span></div>
+      <div class="party bank"><b lang="uz">Bank</b><b lang="ru">Банк</b><small lang="uz">5 bank kuni ichida tekshiradi</small><small lang="ru">проверяет за 5 банковских дней</small></div>
+      <div class="arrow"><span lang="uz">← pul</span><span lang="ru">← деньги</span></div>
+      <div class="party"><b lang="uz">Importchi</b><b lang="ru">Импортёр</b><small lang="uz">O'zbekistondagi kompaniya</small><small lang="ru">компания в Узбекистане</small></div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th><span lang="uz">Hujjat</span><span lang="ru">Документ</span></th><th><span lang="uz">Kim beradi</span><span lang="ru">Кто выдаёт</span></th><th><span lang="uz">Nimani tasdiqlaydi</span><span lang="ru">Что подтверждает</span></th></tr></thead>
+        <tbody>
+          <tr><td><span lang="uz">Shartnoma + E-kontraktdagi IDN</span><span lang="ru">Контракт + ИДН в E-kontrakt</span></td><td><span lang="uz">tomonlar</span><span lang="ru">стороны</span></td><td><span lang="uz">nima kelishilgan: tovar, narx, muddatlar</span><span lang="ru">о чём договорились: товар, цена, сроки</span></td></tr>
+          <tr><td><span lang="uz">Akkreditiv</span><span lang="ru">Аккредитив</span> <span class="mono">MT700</span></td><td><span lang="uz">xaridor banki</span><span lang="ru">банк покупателя</span></td><td><span lang="uz">bank qaysi shartlarda to'lashi</span><span lang="ru">условия, при которых банк заплатит</span></td></tr>
+          <tr><td><span lang="uz">Invoys</span><span lang="ru">Инвойс</span></td><td><span lang="uz">sotuvchi</span><span lang="ru">продавец</span></td><td><span lang="uz">qancha va nima uchun pul so'ralmoqda</span><span lang="ru">сколько и за что требуют денег</span></td></tr>
+          <tr><td><span lang="uz">Qadoqlash varaqasi</span><span lang="ru">Упаковочный лист</span></td><td><span lang="uz">sotuvchi</span><span lang="ru">продавец</span></td><td><span lang="uz">o'rinlar soni, og'irlik</span><span lang="ru">сколько мест, вес</span></td></tr>
+          <tr><td><span lang="uz">SMGS temir yo'l yuk xati</span><span lang="ru">Ж/д накладная СМГС</span></td><td><span lang="uz">temir yo'l</span><span lang="ru">железная дорога</span></td><td><span lang="uz">yuk haqiqatan qabul qilingan: qachon va qayerga</span><span lang="ru">груз реально принят: когда и куда</span></td></tr>
+          <tr><td><span lang="uz">Kelib chiqish sertifikati</span><span lang="ru">Сертификат происхождения</span></td><td><span lang="uz">Xitoy savdo palatasi</span><span lang="ru">торговая палата Китая</span></td><td><span lang="uz">tovar qayerda ishlab chiqarilgan</span><span lang="ru">где произведён товар</span></td></tr>
+          <tr><td><span lang="uz">Bojxona yuk deklaratsiyasi (BYuD)</span><span lang="ru">ГТД</span></td><td><span lang="uz">O'zbekiston bojxonasi</span><span lang="ru">таможня Узбекистана</span></td><td><span lang="uz">tovar haqiqatan olib kirilgan</span><span lang="ru">товар реально ввезён</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p lang="uz"><b>To'lashning ikki usuli.</b> <b>Akkreditiv:</b> bank sotuvchiga, agar u shartlarga aniq mos hujjatlar olib kelsa, to'lashni va'da qiladi. Bank tekshiruvi faqat qog'oz bo'yicha, 5 bank kuni ichida (UCP 600, 14(b)-modda). <b>Oddiy o'tkazma (ko'pincha oldindan to'lov):</b> bu yerda bank valyuta nazorati agenti. U shartnoma E-kontraktda ro'yxatdan o'tganini, to'lov shartnomaga mosligini va avans uchun tovar (BYuD) muddatida kelganini tekshiradi.</p>
+      <p lang="ru"><b>Два способа платить.</b> <b>Аккредитив:</b> банк обещает заплатить продавцу, если тот принесёт документы, в точности соответствующие условиям. Проверка только по бумагам, за 5 банковских дней (UCP 600 ст. 14(b)). <b>Обычный перевод (часто предоплата):</b> здесь банк — агент валютного контроля. Он проверяет, что контракт учтён в E-kontrakt, платёж соответствует контракту, а за аванс в срок пришёл товар (ГТД).</p>
+      <p class="note" lang="uz">Gipoteza, mentor bilan tekshirish kerak: O'zbekistonda ikkinchi usul birinchisidan ancha ko'p. Shuning uchun loyiha ikkalasini ham qamrab oladi.</p>
+      <p class="note" lang="ru">Гипотеза, проверить у ментора: в Узбекистане второй способ встречается гораздо чаще первого. Поэтому проект покрывает оба.</p>
+    </div>
+  </section>
+
+  <!-- 2. Проблема -->
+  <section aria-labelledby="h2s">
+    <span class="kicker"><span lang="uz">2 · Muammo</span><span lang="ru">2 · Проблема</span></span>
+    <h2 id="h2s"><span lang="uz">Muammoning to'rt qatlami</span><span lang="ru">Четыре слоя проблемы</span></h2>
+    <div class="layers">
+      <div class="panel layer l1">
+        <span class="n"><span lang="uz">1-qatlam · biznes</span><span lang="ru">слой 1 · бизнес</span></span>
+        <h3><span lang="uz">Xatolar va nomuvofiqliklar</span><span lang="ru">Ошибки и расхождения</span></h3>
+        <p lang="uz">Yuzlab bog'lanishlarni solishtirish kerak: invoys summasi va akkreditiv, qadoqlash varaqasi va yuk xatidagi og'irlik, jo'natish sanasi va oxirgi muddat. Hujjatlar har xil tilda (o'zb/rus/ingl/xitoy), skan ko'rinishida. Hozir buni inson ko'z bilan qiladi.</p>
+        <p lang="ru">Сверить нужно сотни связей: сумма инвойса и аккредитива, вес в упаковочном листе и накладной, дата отгрузки и крайний срок. Документы на разных языках (uz/ru/en/zh), часто сканы. Сейчас это делает человек глазами.</p>
+        <p lang="uz"><b>Nozik joyi:</b> har qanday farq xato emas. «Ltd» va «Limited», kirill va lotin yozuvi, temir yo'lda yukni qayta yuklash qoidalarga ko'ra ruxsat etilgan.</p>
+        <p lang="ru"><b>Тонкость:</b> не любое отличие — ошибка. «Ltd» и «Limited», кириллица и латиница, перевалка на ж/д по правилам допустимы.</p>
+      </div>
+      <div class="panel layer l2">
+        <span class="n"><span lang="uz">2-qatlam · davlat</span><span lang="ru">слой 2 · государство</span></span>
+        <h3><span lang="uz">Valyuta nazorati</span><span lang="ru">Валютный контроль</span></h3>
+        <p lang="uz">Pul chet elga avans sifatida ketdi, tovar esa kelmadi. Shunday qilib import niqobi ostida valyuta mamlakatdan olib chiqiladi. Bank bunday avanslarni kuzatishi shart, Markaziy bank bankdan so'raydi.</p>
+        <p lang="ru">Деньги ушли за границу как аванс, а товар не пришёл. Так под видом импорта выводят валюту. Банк обязан отслеживать такие авансы, ЦБ спрашивает с банка.</p>
+      </div>
+      <div class="panel layer l3">
+        <span class="n"><span lang="uz">3-qatlam · eng xavflisi</span><span lang="ru">слой 3 · самое опасное</span></span>
+        <h3><span lang="uz">Savdo orqali pul yuvish</span><span lang="ru">Отмывание через торговлю</span></h3>
+        <p lang="uz">Narxni oshirish (450 o'rniga 1180 dollar), bitta jo'natma uchun ikki marta to'lov, yetkazib berishsiz «konsalting xizmatlari», tovarni almashtirish. Bunda hujjatlar bir-biri bilan to'liq mos keladi.</p>
+        <p lang="ru">Завышение цены (1180 USD вместо ~450), одна отгрузка — два платежа, «консалтинг» без поставки, подмена товара. При этом документы между собой идеально сходятся.</p>
+        <p class="callout" lang="uz">Namanganda soxta eksport orqali QQS qaytarishdan 24,5 mlrd so'm o'g'irlangan. Hujjatlarni bir-biri bilan solishtirish buni ushlamaydi: tashqi dunyo bilan solishtirish kerak (bozor narxi, oldingi paketlar arxivi).</p>
+        <p class="callout" lang="ru">В Намангане через поддельный экспорт похитили 24,5 млрд сумов возврата НДС. Сверка документов между собой это не ловит: нужно сравнение с внешним миром (рыночная цена, архив прошлых пакетов).</p>
+      </div>
+      <div class="panel layer l4">
+        <span class="n"><span lang="uz">4-qatlam · komplayens</span><span lang="ru">слой 4 · комплаенс</span></span>
+        <h3><span lang="uz">Sanksiyalar</span><span lang="ru">Санкции</span></h3>
+        <p lang="uz">Kontragent OFAC, YeI yoki BMT ro'yxatida bo'lishi mumkin. O'zbekiston uchun bu ikkilamchi sanksiyalar xavfi, ayniqsa qayta eksportda. Nom kirill yozuvida yoki boshqa shaklda yozilgan bo'lishi mumkin.</p>
+        <p lang="ru">Контрагент может быть в списках OFAC, ЕС или ООН. Для Узбекистана это риск вторичных санкций, особенно при реэкспорте. Имя может быть записано кириллицей или в другой форме.</p>
+      </div>
+    </div>
+    <p class="lead" lang="uz"><b>Xulosa:</b> bank 5 kun ichida uchta savolga javob berishi kerak. Hujjatlar shartlarga mosmi? Operatsiya valyuta nazorati uchun qonuniymi? Toza hujjatlar ortida firibgarlik yoki sanksiya yo'qmi? Uchinchi savolni ko'z bilan deyarli hal qilib bo'lmaydi.</p>
+    <p class="lead" lang="ru"><b>Итог:</b> за 5 дней банк должен ответить на три вопроса. Сходятся ли документы с условиями? Законна ли операция для валютного контроля? Нет ли за чистыми документами мошенничества или санкций? Третий вопрос глазами почти не решается.</p>
+  </section>
+
+  <!-- 3. Решение -->
+  <section aria-labelledby="h3s">
+    <span class="kicker"><span lang="uz">3 · Loyiha nima qiladi</span><span lang="ru">3 · Что делает проект</span></span>
+    <h2 id="h3s"><span lang="uz">Sun'iy intellekt o'qiydi, qoidalar hal qiladi, inson tasdiqlaydi</span><span lang="ru">ИИ читает, правила решают, человек подтверждает</span></h2>
+    <p class="lead" lang="uz">Hujjatlar paketini soniyalar ichida uchta savol bo'yicha tekshiradi va mutaxassisga muammo qayerda, qaysi norma bo'yicha va qaysi maydonda ekanini ko'rsatadi. Qarorni inson qabul qiladi.</p>
+    <p class="lead" lang="ru">За секунды проверяет пакет документов по трём вопросам и показывает специалисту, где проблема, по какой норме и в каком поле. Решение принимает человек.</p>
+    <div class="steps">
+      <div class="panel step">
+        <span class="k"><span lang="uz">1-qadam · o'qish</span><span lang="ru">шаг 1 · чтение</span></span>
+        <h3><span lang="uz">Maydonlarni ajratib olish</span><span lang="ru">Извлечь поля</span></h3>
+        <p lang="uz">MT700 kod bilan o'qiladi. Skanlarni OCR yoki model o'qiydi va har bir maydon uchun ishonch darajasini hamda sahifadagi joyini eslab qoladi. «45 500,00» = «45,500.00», «Тошкент» = «Toshkent».</p>
+        <p lang="ru">MT700 разбирается кодом. Сканы читает OCR или модель, запоминая уверенность и место поля на странице. «45 500,00» = «45,500.00», «Тошкент» = «Toshkent».</p>
+      </div>
+      <div class="panel step">
+        <span class="k"><span lang="uz">2-qadam · qoidalar</span><span lang="ru">шаг 2 · правила</span></span>
+        <h3><span lang="uz">27 ta tekshiruv</span><span lang="ru">27 проверок</span></h3>
+        <p lang="uz">Oddiy kod, sun'iy intellekt emas. Har bir qoidada norma bor: UCP 600 moddasi, valyuta nazorati talabi, FATF indikatori. Bitta paket har doim bir xil javob beradi.</p>
+        <p lang="ru">Обычный код, не ИИ. В каждом правиле — норма: статья UCP 600, требование валютного контроля, индикатор FATF. Один пакет всегда даёт один и тот же ответ.</p>
+      </div>
+      <div class="panel step">
+        <span class="k"><span lang="uz">3-qadam · inson</span><span lang="ru">шаг 3 · человек</span></span>
+        <h3><span lang="uz">Xulosa va topilmalar</span><span lang="ru">Вердикт и находки</span></h3>
+        <p lang="uz">Mutaxassis topilmani, normani va skandagi belgilangan maydonni ko'radi. Oxirgi so'z unda.</p>
+        <p lang="ru">Специалист видит находку, норму и подсвеченное поле на скане. Последнее слово за ним.</p>
+      </div>
+    </div>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th><span lang="uz">Sinf</span><span lang="ru">Класс</span></th><th><span lang="uz">Nima tekshiriladi</span><span lang="ru">Что проверяем</span></th><th><span lang="uz">Misol</span><span lang="ru">Пример</span></th></tr></thead>
+        <tbody>
+          <tr><td>A · <span lang="uz">Akkreditiv</span><span lang="ru">Аккредитив</span></td><td><span lang="uz">hujjatlar UCP 600 shartlariga mosmi</span><span lang="ru">документы против условий UCP 600</span></td><td><span lang="uz">jo'natish 28.09, :44C: muddati 25.09</span><span lang="ru">отгрузка 28.09 при сроке :44C: 25.09</span></td></tr>
+          <tr><td>B · <span lang="uz">Valyuta nazorati</span><span lang="ru">Валютный контроль</span></td><td><span lang="uz">shartnoma, IDN, BYuD, avanslar</span><span lang="ru">контракт, ИДН, ГТД, авансы</span></td><td><span lang="uz">avans 200 kundan beri BYuDsiz (muddat 180)</span><span lang="ru">аванс 200 дней без ГТД при сроке 180</span></td></tr>
+          <tr><td>C · <span lang="uz">Pul yuvish</span><span lang="ru">Отмывание</span></td><td><span lang="uz">bozor narxi, hujjat takrori, jo'natmasiz xizmatlar</span><span lang="ru">цена против рынка, повтор документа, услуги без отгрузки</span></td><td><span lang="uz">1180 $/dona, mediana 448</span><span lang="ru">1180 USD/шт. при медиане 448</span></td></tr>
+          <tr><td>D · <span lang="uz">Sanksiyalar</span><span lang="ru">Санкции</span></td><td><span lang="uz">tomonlar ro'yxatlarga qarshi</span><span lang="ru">стороны против списков</span></td><td>«NORTHWIND… F.Z.E.»</td></tr>
+          <tr><td>X · <span lang="uz">O'z-o'zini tekshirish</span><span lang="ru">Самопроверка</span></td><td><span lang="uz">hujjat va tanib olish arifmetikasi</span><span lang="ru">арифметика документа и распознавания</span></td><td><span lang="uz">so'z bilan 45 500, raqam bilan 455 000</span><span lang="ru">прописью 45 500, цифрами 455 000</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3><span lang="uz">Besh xil xulosa: har biri o'z harakatiga olib keladi</span><span lang="ru">Пять вердиктов: каждый ведёт к своему действию</span></h3>
+    <div class="tbl">
+      <table>
+        <tbody>
+          <tr><td><span class="pill p-ok"><span lang="uz">To'lash mumkin</span><span lang="ru">Можно платить</span></span></td><td><span lang="uz">mutaxassis tasdiqlaydi</span><span lang="ru">специалист подтверждает</span></td></tr>
+          <tr><td><span class="pill p-warn"><span lang="uz">Qo'lda tekshirish</span><span lang="ru">Проверить вручную</span></span></td><td><span lang="uz">shubhali joyni ko'rib chiqadi</span><span lang="ru">смотрит сомнительное место</span></td></tr>
+          <tr><td><span class="pill p-bad"><span lang="uz">Tuzatishga qaytarish</span><span lang="ru">Вернуть на исправление</span></span></td><td><span lang="uz">benefitsiarga nomuvofiqliklar ro'yxati bilan qaytaradi</span><span lang="ru">возвращает бенефициару с перечнем расхождений</span></td></tr>
+          <tr><td><span class="pill p-hold"><span lang="uz">To'xtatib turish</span><span lang="ru">Приостановить</span></span></td><td><span lang="uz">valyuta nazorati buzilishi: hujjatlarni so'rash</span><span lang="ru">нарушение валютного контроля: запросить документы</span></td></tr>
+          <tr><td><span class="pill p-flag"><span lang="uz">Komplayensga</span><span lang="ru">В комплаенс</span></span></td><td><span lang="uz">pul yuvish yoki sanksiya shubhasi. <b>Mijozga aytilmaydi</b> (JDLQ/TMQ qonuni)</span><span lang="ru">подозрение на отмывание или санкции. <b>Клиенту не сообщать</b> (закон о ПОД/ФТ)</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p lang="uz"><b>Nega «sun'iy intellekt hal qiladi» emas, qoidalar?</b> Bank mijozga «neyrotarmoq shunday qaror qildi» deb rad javobini bera olmaydi, normaga havola kerak. Model raqamlarda xato qiladi, shuning uchun ishonchsiz tanilgan qiymat hech qachon paketni qaytarmaydi, faqat qo'lda tekshirishga yuboradi.</p>
+      <p lang="ru"><b>Почему правила, а не «ИИ решает»?</b> Банк не может отказать клиенту со словами «нейросеть так решила», нужна ссылка на норму. Модель ошибается в цифрах, поэтому неуверенно распознанное значение никогда не возвращает пакет, только отправляет на ручную проверку.</p>
+    </div>
+  </section>
+
+  <!-- 4. Метрика -->
+  <section aria-labelledby="h4s">
+    <span class="kicker"><span lang="uz">4 · Natijalar</span><span lang="ru">4 · Результаты</span></span>
+    <h2 id="h4s"><span lang="uz">1000 ta sintetik paketdagi o'lchov</span><span lang="ru">Метрика на 1000 синтетических пакетах</span></h2>
+    <div class="nums">
+      <div class="panel num"><b class="mono">98,9%</b><p lang="uz">xatoli paketlar to'lovga o'tkazilmadi (632/639)</p><p lang="ru">пакетов с ошибкой не пропущено к оплате (632/639)</p></div>
+      <div class="panel num"><b class="mono">0</b><p lang="uz">ruxsat etilgan farqlarda noto'g'ri signal (361 paket)</p><p lang="ru">ложных срабатываний на допустимых отличиях (361 пакет)</p></div>
+      <div class="panel num weak"><b class="mono">50%</b><p lang="uz">narxning o'rtacha oshirilishi (×1,6–2,2) ushlandi: zaif joy</p><p lang="ru">умеренного завышения цены (×1,6–2,2) поймано: слабое место</p></div>
+    </div>
+    <div class="yes-no">
+      <div class="panel no">
+        <h3><span lang="uz">Loyiha nima qilmaydi</span><span lang="ru">Чего проект не делает</span></h3>
+        <ul lang="uz">
+          <li>Tovarning o'zini ko'rmaydi: ideal soxta hujjatlar va bozor narxini ushlamaydi.</li>
+          <li>Mutaxassis va komplayensni almashtirmaydi, ularning ishini qisqartiradi.</li>
+          <li>Sintetik ma'lumotlarda tekshirilgan. Pilot uchun bankning anonimlashtirilgan paketlari kerak.</li>
+          <li>E-kontrakt va bozor narxlari hozircha imitatsiya.</li>
+        </ul>
+        <ul lang="ru">
+          <li>Не видит сам товар: идеальную подделку при рыночной цене не поймает.</li>
+          <li>Не заменяет специалиста и комплаенс, сокращает им работу.</li>
+          <li>Проверен на синтетике. Для пилота нужны обезличенные пакеты банка.</li>
+          <li>E-kontrakt и рыночные цены пока имитация.</li>
+        </ul>
+      </div>
+      <div class="panel yes">
+        <h3><span lang="uz">Chet el tizimlaridan farqi</span><span lang="ru">Отличие от зарубежных систем</span></h3>
+        <ul lang="uz">
+          <li>Bank ichida, bulutsiz ishlaydi.</li>
+          <li>O'zbekiston moduli: E-kontrakt, IDN, BYuD, avanslar.</li>
+          <li>Qoida qayerda jim turishi kerakligini biladi: noqonuniy rad etishlar kamroq.</li>
+          <li>Ochiq o'lchov, zaif joylari aytilgan.</li>
+        </ul>
+        <ul lang="ru">
+          <li>Работает внутри банка, без облака.</li>
+          <li>Модуль под Узбекистан: E-kontrakt, ИДН, ГТД, авансы.</li>
+          <li>Знает, где правило должно промолчать: меньше неправомерных отказов.</li>
+          <li>Открытая метрика с названными слабыми местами.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. ИИ -->
+  <section aria-labelledby="h5s">
+    <span class="kicker"><span lang="uz">5 · Sun'iy intellekt</span><span lang="ru">5 · Искусственный интеллект</span></span>
+    <h2 id="h5s"><span lang="uz">Sun'iy intellekt kerakmi, qayerda va qaysi biri?</span><span lang="ru">Нужен ли ИИ, где и какой?</span></h2>
+    <p class="lead" lang="uz">Kerak, lekin faqat inson ko'zi va oddiy kod qila olmaydigan joyda. Qaror qabul qilish uchun emas.</p>
+    <p class="lead" lang="ru">Нужен, но только там, где не справляются ни глаз, ни обычный код. Не для принятия решений.</p>
+    <div class="yes-no">
+      <div class="panel yes">
+        <h3><span lang="uz">Sun'iy intellekt kerak</span><span lang="ru">ИИ нужен</span></h3>
+        <ul lang="uz">
+          <li><b>Skanlarni o'qish</b>, asosiy joy. Haqiqiy hujjatlar muhrlar bilan skan qilingan, tillar aralash. ISsiz mahsulot faqat MT700 va matnli PDF bilan ishlaydi.</li>
+          <li><b>Tovar tavsifining ma'nosi:</b> «Насосы гидравлические» = «Hydraulic pumps», lekin «nasos korpuslari» ≠ «nasoslar».</li>
+          <li><b>TIF TN kodini tavsif bo'yicha tekshirish</b> (g'oya): model matndan kodni taklif qiladi, qoida e'lon qilingan kod bilan solishtiradi. Past boj uchun kodni almashtirishni ushlaydi.</li>
+          <li><b>Topilmani oddiy tilda tushuntirish</b>: faqat qoidalar topgan faktlardan.</li>
+        </ul>
+        <ul lang="ru">
+          <li><b>Чтение сканов</b>, главное место. Реальные документы — сканы с печатями, смесь языков. Без ИИ продукт работает только на MT700 и текстовых PDF.</li>
+          <li><b>Смысл описания товара:</b> «Насосы гидравлические» = «Hydraulic pumps», но «корпуса насосов» ≠ «насосы».</li>
+          <li><b>Проверка кода ТН ВЭД по описанию</b> (идея): модель предлагает код по тексту, правило сравнивает с заявленным. Ловит подмену кода ради пониженной пошлины.</li>
+          <li><b>Пояснение находки простым языком</b>: только из фактов, найденных правилами.</li>
+        </ul>
+      </div>
+      <div class="panel no">
+        <h3><span lang="uz">Sun'iy intellekt kerak emas va xavfli</span><span lang="ru">ИИ не нужен и опасен</span></h3>
+        <ul lang="uz">
+          <li>Arifmetika, sanalar, summalarni solishtirish: kod buni xatosiz qiladi.</li>
+          <li>Xulosa (to'lash / qaytarish): normaga havola kerak.</li>
+          <li>Sanksiya ro'yxati bo'yicha qaror: nomlarni noaniq solishtirish algoritmi bor.</li>
+        </ul>
+        <ul lang="ru">
+          <li>Арифметика, даты, сравнение сумм: код делает это без ошибок.</li>
+          <li>Вердикт (платить / вернуть): нужна ссылка на норму.</li>
+          <li>Решение по санкционному списку: для нечёткого сравнения имён есть алгоритм.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3><span lang="uz">Bulutli yoki lokal?</span><span lang="ru">Облачный или локальный?</span></h3>
+    <div class="tbl">
+      <table>
+        <thead><tr><th></th><th><span lang="uz">Bulutli (GPT, Claude, Gemini)</span><span lang="ru">Облачный (GPT, Claude, Gemini)</span></th><th><span lang="uz">Lokal (Qwen va b.)</span><span lang="ru">Локальный (Qwen и др.)</span></th></tr></thead>
+        <tbody>
+          <tr><td><span lang="uz">Sifat</span><span lang="ru">Качество</span></td><td class="win"><span lang="uz">yuqori</span><span lang="ru">выше</span></td><td><span lang="uz">pastroq, ayniqsa yomon skanlarda</span><span lang="ru">ниже, особенно на плохих сканах</span></td></tr>
+          <tr><td><span lang="uz">Mijoz ma'lumotlari</span><span lang="ru">Данные клиентов</span></td><td class="lose"><span lang="uz">chet elga, uchinchi tomonga ketadi</span><span lang="ru">уходят за границу, третьей стороне</span></td><td class="win"><span lang="uz">bank ichida qoladi</span><span lang="ru">остаются в банке</span></td></tr>
+          <tr><td><span lang="uz">Qonun</span><span lang="ru">Закон</span></td><td class="lose"><span lang="uz">bank siri; shaxsga doir ma'lumotlarni O'zbekistonda saqlash talabi [tekshirish]</span><span lang="ru">банковская тайна; требование хранить персональные данные в Узбекистане [сверить]</span></td><td class="win"><span lang="uz">muammo yo'q</span><span lang="ru">проблем нет</span></td></tr>
+          <tr><td><span lang="uz">Internetsiz</span><span lang="ru">Без интернета</span></td><td class="lose"><span lang="uz">ishlamaydi</span><span lang="ru">не работает</span></td><td class="win"><span lang="uz">ishlaydi</span><span lang="ru">работает</span></td></tr>
+          <tr><td><span lang="uz">Narx</span><span lang="ru">Стоимость</span></td><td><span lang="uz">har bir so'rov uchun to'lov</span><span lang="ru">плата за каждый запрос</span></td><td><span lang="uz">bir marta GPU server</span><span lang="ru">один раз сервер с GPU</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3><span lang="uz">Nega «mukammal bo'lmagan» lokal model bizga yetarli</span><span lang="ru">Почему «неидеальной» локальной модели нам хватает</span></h3>
+      <p lang="uz">Bitta qiymat bir nechta hujjatda takrorlanadi: summa invoysda, akkreditivda, BYuDda va so'z bilan yozilgan. Agar model bir joyda xato qilsa, qoidalar nomuvofiqlikni ko'radi, past ishonch esa «qaytarish» emas, «qo'lda tekshirish» beradi. <b>Model xatosi noto'g'ri qarorga emas, ortiqcha qo'lda tekshirishga aylanadi.</b> Bu arxitekturaning asosiy dalili.</p>
+      <p lang="ru">Одно и то же значение повторяется в нескольких документах: сумма в инвойсе, аккредитиве, ГТД и прописью. Если модель ошиблась в одном месте, правила увидят расхождение, а низкая уверенность даст «проверить вручную», не «вернуть». <b>Ошибка модели превращается в лишнюю ручную проверку, а не в неправильное решение.</b> Это главный аргумент архитектуры.</p>
+    </div>
+
+    <div class="panel">
+      <h3><span lang="uz">Tavsiya</span><span lang="ru">Рекомендация</span></h3>
+      <div class="tbl" style="border:0">
+        <table>
+          <tbody>
+            <tr><td><b lang="uz">Bank uchun mahsulot</b><b lang="ru">Продукт для банка</b></td><td><span lang="uz">faqat lokal. Model bitta modul orqali ulanadi, bank o'z GPU serveriga o'z modelini qo'yadi.</span><span lang="ru">только локально. Модель подключается через один модуль, банк ставит свою модель на свой GPU-сервер.</span></td></tr>
+            <tr><td><b lang="uz">Xakaton demosi</b><b lang="ru">Демо на хакатоне</b></td><td><span lang="uz">lokal: Tesseract (rus+ingl+o'zb) + kichik Qwen modeli. Internetsiz ishlash — o'zi dalil.</span><span lang="ru">локально: Tesseract (rus+eng+uzb) + небольшая модель Qwen. Работа без интернета — сама по себе аргумент.</span></td></tr>
+            <tr><td><b lang="uz">Jamoa ishi</b><b lang="ru">Работа команды</b></td><td><span lang="uz">bulutli modelni sintetik ma'lumot yaratish va slaydlar uchun ishlatish mumkin: unda mijoz ma'lumotlari yo'q.</span><span lang="ru">облачную модель можно использовать для генерации синтетики и слайдов: там нет данных клиентов.</span></td></tr>
+            <tr><td><b lang="uz">Gibrid (agar bank ruxsat bersa)</b><b lang="ru">Гибрид (если банк разрешит)</b></td><td><span lang="uz">bulutga faqat ismsiz va summasiz tovar tavsifi yuboriladi.</span><span lang="ru">в облако уходит только описание товара, без имён и сумм.</span></td></tr>
+            <tr><td><b lang="uz">Uskuna</b><b lang="ru">Железо</b></td><td><span lang="uz">bizning noutbukda GPU yo'q: Tesseract + Qwen2.5 3B/7B faqat bahsli holatlarda. Bankda: 24–48 GB GPU server, skanlar uchun Qwen2.5-VL 7B.</span><span lang="ru">на нашем ноутбуке GPU нет: Tesseract + Qwen2.5 3B/7B только на спорных случаях. В банке: сервер с GPU 24–48 ГБ, для сканов Qwen2.5-VL 7B.</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Вопросы -->
+  <section aria-labelledby="h6s">
+    <span class="kicker"><span lang="uz">6 · Mentorga</span><span lang="ru">6 · Ментору</span></span>
+    <h2 id="h6s"><span lang="uz">Markaziy bank mentoriga savollar</span><span lang="ru">Вопросы ментору ЦБ</span></h2>
+    <ol class="q" lang="uz">
+      <li>Banklarda hajm bo'yicha nima ko'p: akkreditivlarmi yoki o'tkazmalarni valyuta nazorati bo'yicha tekshirishmi?</li>
+      <li>Qaysi nomuvofiqlik va qoidabuzarliklar eng ko'p uchraydi? Statistika bormi?</li>
+      <li>Anonimlashtirilgan hujjat namunalarini olish mumkinmi?</li>
+      <li>Sanksiyalar va qayta eksport hozir dolzarbmi?</li>
+      <li>Banklar mijoz hujjatlarini bulutli sun'iy intellektga yuborishi mumkinmi yoki faqat lokal?</li>
+      <li>Avans bo'yicha tovar yetkazib berish muddati qaysi hujjat bilan belgilangan (2024-yil VM qarori)?</li>
+      <li>Yechimlar qaysi mezonlar bo'yicha baholanadi?</li>
+    </ol>
+    <ol class="q" lang="ru">
+      <li>Что в банках больше по объёму: аккредитивы или проверка переводов при валютном контроле?</li>
+      <li>Какие расхождения и нарушения встречаются чаще всего? Есть ли статистика?</li>
+      <li>Можно ли получить обезличенные образцы документов?</li>
+      <li>Актуальны ли сейчас санкции и реэкспорт?</li>
+      <li>Могут ли банки отправлять документы клиентов в облачный ИИ или только локально?</li>
+      <li>Каким актом установлен срок поставки по авансу (постановление КМ 2024 г.)?</li>
+      <li>По каким критериям оценивают решения?</li>
+    </ol>
+  </section>
+
+  <!-- 7. Питч -->
+  <section aria-labelledby="h7s">
+    <span class="kicker"><span lang="uz">7 · 30 soniyada</span><span lang="ru">7 · За 30 секунд</span></span>
+    <h2 id="h7s"><span lang="uz">Hakamlarga qanday tushuntirish</span><span lang="ru">Как объяснить жюри</span></h2>
+    <p class="pitch" lang="uz">«Bank ko'rmagan tovar uchun faqat qog'oz bo'yicha to'laydi. 5 kun ichida mutaxassis yettita hujjatdagi yuzlab maydonlarni qo'lda solishtiradi. Eng xavflisi — qog'ozlar ideal, narx esa 2,5 baravar oshirilgan bo'lganda: shunday qilib valyuta olib chiqiladi. Bizning tizim soniyalar ichida paketni UCP 600 va valyuta nazorati qoidalari bo'yicha tekshiradi, narxni bozor bilan solishtiradi, takroriy hujjatlar va sanksiyadagi kontragentlarni qidiradi. Har bir izohda norma va skandagi maydon bor. Qarorni inson qabul qiladi. Bank ichida, bulutsiz ishlaydi.»</p>
+    <p class="pitch" lang="ru">«Банк платит за товар, которого не видит, — только по бумагам. За 5 дней специалист вручную сверяет сотни полей в семи документах. Самое опасное — когда бумаги идеальны, а цена завышена в 2,5 раза: так выводят валюту. Наша система за секунды сверяет пакет по UCP 600 и правилам валютного контроля, сравнивает цену с рынком, ищет повторные документы и санкционных контрагентов. На каждое замечание — норма и поле на скане. Решает человек. Работает внутри банка, без облака.»</p>
+    <p class="note" lang="uz">Kompaniyalar, raqamlar va narxlar o'ylab topilgan. [tekshirish] belgisi bor joylarni normalar matni bo'yicha tekshirish kerak.</p>
+    <p class="note" lang="ru">Компании, номера и цены вымышлены. Места с пометкой [сверить] нужно сверить с текстом норм.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function set(l, push) {
+    root.dataset.lang = l;
+    root.lang = l === 'uz' ? 'uz' : 'ru';
+    document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === l)); });
+    try { localStorage.setItem('iz-lang', l); } catch (e) {}
+    if (push && location.hash !== '#' + l) { history.replaceState(null, '', '#' + l); }
+  }
+  var fromHash = location.hash.slice(1);
+  var saved = null;
+  try { saved = localStorage.getItem('iz-lang'); } catch (e) {}
+  set(fromHash === 'ru' || fromHash === 'uz' ? fromHash : (saved === 'ru' || saved === 'uz' ? saved : 'uz'), false);
+  document.querySelector('.lang').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (b) set(b.dataset.l, true);
+  });
+  window.addEventListener('hashchange', function () {
+    var h = location.hash.slice(1); if (h === 'ru' || h === 'uz') set(h, false);
+  });
+})();
+</script>

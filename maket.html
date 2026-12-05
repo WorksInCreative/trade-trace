@@ -1,0 +1,347 @@
+<title>IZ Trade Trace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: рабочий экран проверяющего — сверху вердикт, в центре карта связей между документами, справа найденное, снизу история сделки и цена */
+:root {
+  --bg: #E8ECF1; --surface: #F8FAFC; --ink: #142030; --muted: #5A6878; --line: #C8D1DB;
+  --accent: #2F45C6; --accent-soft: #DDE2FA;
+  --ok: #1F8A5B; --ok-soft: #D8F0E4; --warn: #B7791F; --warn-soft: #F8EBD3; --bad: #C8372D; --bad-soft: #F8DCD9;
+  --f-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E141C; --surface: #16202B; --ink: #E5ECF4; --muted: #93A1B2; --line: #2A3746;
+  --accent: #8E9CFF; --accent-soft: #232C55;
+  --ok: #4CC38A; --ok-soft: #15382A; --warn: #E2A64A; --warn-soft: #3A2C14; --bad: #FF6B5E; --bad-soft: #451D1A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E141C; --surface: #16202B; --ink: #E5ECF4; --muted: #93A1B2; --line: #2A3746;
+  --accent: #8E9CFF; --accent-soft: #232C55;
+  --ok: #4CC38A; --ok-soft: #15382A; --warn: #E2A64A; --warn-soft: #3A2C14; --bad: #FF6B5E; --bad-soft: #451D1A; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+h1, h2 { font-family: var(--f-display); font-weight: 700; margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; letter-spacing: -0.01em; }
+h2 { font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; display: grid; gap: 14px; align-content: start; }
+
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.brand { display: grid; gap: 4px; }
+.brand p { margin: 0; color: var(--muted); max-width: 60ch; }
+.stamp { font-family: var(--f-mono); font-size: 12px; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 4px; padding: 4px 8px; transform: rotate(-2deg); display: inline-block; }
+
+.case { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 13px; color: var(--muted); }
+.case b { color: var(--ink); font-weight: 600; }
+
+.verdict { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+.pill .n { font-family: var(--f-mono); font-size: 16px; }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.verdict .say { font-family: var(--f-display); font-size: 17px; margin-left: 6px; }
+
+.grid { display: grid; grid-template-columns: 250px minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } .graph-panel { grid-column: 1 / -1; order: -1; } }
+@media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+.scen { display: grid; gap: 8px; }
+.scen button { text-align: left; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; }
+.scen button small { color: var(--muted); font-size: 12px; }
+.scen button:hover { border-color: var(--accent); }
+.scen button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.scen button:focus-visible, .legend button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+
+.graph-box { overflow-x: auto; }
+svg.graph { width: 100%; min-width: 560px; height: auto; display: block; }
+.graph text { font-family: var(--f-body); fill: var(--ink); }
+.graph .tag { font-family: var(--f-mono); font-size: 10px; fill: var(--muted); }
+.graph .elabel { font-family: var(--f-mono); font-size: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+
+.findings { display: grid; gap: 10px; }
+.f { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.f.bad { border-left-color: var(--bad); }
+.f.warn { border-left-color: var(--warn); }
+.f .t { font-weight: 600; }
+.f .m { font-size: 13px; color: var(--muted); }
+.f .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+.chip { font-family: var(--f-mono); padding: 1px 7px; border-radius: 4px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.chip.eng-rule { color: var(--accent); border-color: var(--accent); }
+.chip.eng-stat { color: var(--warn); border-color: var(--warn); }
+.chip.eng-ai { color: var(--ink); border-style: dashed; }
+details.passed summary { cursor: pointer; color: var(--ok); font-weight: 600; font-size: 14px; }
+details.passed ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+
+.lower { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .lower { grid-template-columns: 1fr; } }
+
+ol.story { list-style: none; margin: 0; padding: 0; display: grid; }
+ol.story li { display: grid; grid-template-columns: 96px 14px minmax(0, 1fr); gap: 10px; align-items: start; padding-block: 7px; position: relative; }
+ol.story .d { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
+ol.story .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; background: var(--line); box-shadow: 0 0 0 3px var(--surface); position: relative; z-index: 1; }
+ol.story li::before { content: ""; position: absolute; left: 112px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+ol.story li.limit .dot { background: transparent; border: 2px solid var(--muted); width: 6px; height: 6px; }
+ol.story li.limit .e { color: var(--muted); font-style: italic; }
+ol.story li.bad .dot { background: var(--bad); }
+ol.story li.bad .e { color: var(--bad); font-weight: 600; }
+ol.story li.ok .dot { background: var(--ok); }
+@media (max-width: 420px) { ol.story li { grid-template-columns: 78px 14px minmax(0, 1fr); } ol.story li::before { left: 94px; } }
+
+.gauge { display: grid; gap: 10px; }
+.track { position: relative; height: 34px; background: var(--bg); border-radius: 6px; border: 1px solid var(--line); }
+.band { position: absolute; top: 0; bottom: 0; background: var(--ok-soft); border-left: 1px solid var(--ok); border-right: 1px solid var(--ok); }
+.med { position: absolute; top: 4px; bottom: 4px; width: 2px; background: var(--ok); }
+.mark { position: absolute; top: -6px; bottom: -6px; width: 4px; border-radius: 2px; transform: translateX(-2px); transition: left .4s ease; }
+.scale { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.gauge .big { font-family: var(--f-display); font-size: 22px; }
+.gauge p { margin: 0; font-size: 13px; color: var(--muted); }
+
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .how { grid-template-columns: 1fr; } }
+.how > div { display: grid; gap: 6px; align-content: start; }
+.how .k { font-family: var(--f-mono); font-size: 12px; color: var(--accent); }
+.how h3 { margin: 0; font-family: var(--f-display); font-size: 16px; font-weight: 500; }
+.how p { margin: 0; font-size: 14px; color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .mark { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span class="stamp">IZ · izni ko'r — видеть след</span>
+      <h1>IZ Trade Trace</h1>
+      <p>Рентген внешнеторговой сделки: документы как сеть связей. Красная линия — поля двух документов не сходятся, и видно, по какой норме.</p>
+    </div>
+    <div class="case">
+      <span>Пакет <b class="mono">UZ-2026-0412</b></span>
+      <span>Импорт · <b>насосы гидравлические HP-200</b></span>
+      <span>Сиань → Хоргос → <b>Ташкент (Чукурсай)</b>, ж/д</span>
+      <span>Аккредитив <b class="mono">ILC-7741</b> · UCP 600</span>
+    </div>
+  </header>
+
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="h-scen">
+      <h2 id="h-scen">Режим фальсификатора</h2>
+      <p class="hint">Внедрите типовую ошибку или схему, и система найдёт её. Так на защите жюри само проверяет детектор.</p>
+      <div class="scen" id="scen"></div>
+    </section>
+
+    <section class="panel graph-panel" aria-labelledby="h-graph">
+      <h2 id="h-graph">Карта согласованности</h2>
+      <div class="graph-box"><svg class="graph" id="graph" viewBox="0 0 660 430" role="img" aria-label="Связи между документами сделки"></svg></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--ok)"></i>сходится</span>
+        <span><i class="sw" style="background:var(--warn)"></i>подозрение</span>
+        <span><i class="sw" style="background:var(--bad)"></i>расхождение</span>
+        <span><span class="chip eng-rule">правило</span> строгая проверка кодом</span>
+        <span><span class="chip eng-stat">статистика</span> сравнение с рынком</span>
+        <span><span class="chip eng-ai">ИИ</span> смысл текста</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-find">
+      <h2 id="h-find">Что найдено</h2>
+      <div class="findings" id="findings"></div>
+    </section>
+  </div>
+
+  <div class="lower">
+    <section class="panel" aria-labelledby="h-story">
+      <h2 id="h-story">История сделки</h2>
+      <ol class="story" id="story"></ol>
+    </section>
+    <section class="panel" aria-labelledby="h-price">
+      <h2 id="h-price">Цена против рынка · ТН ВЭД <span class="mono">8413.60</span></h2>
+      <div class="gauge" id="gauge"></div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="h-how">
+    <h2 id="h-how">Как принимается решение</h2>
+    <div class="how">
+      <div><span class="k">шаг 1 · ИИ</span><h3>Читает документы</h3><p>Распознаёт скан, достаёт поля (сумма, вес, даты, код ТН ВЭД) и запоминает, где на странице каждое поле. Решений не принимает.</p></div>
+      <div><span class="k">шаг 2 · правила</span><h3>Решают</h3><p>Обычный код: «сумма инвойса ≤ сумма аккредитива». Один и тот же пакет всегда даёт один и тот же ответ, и у каждой отметки есть норма: статья UCP 600, требование валютного контроля, индикатор FATF.</p></div>
+      <div><span class="k">шаг 3 · человек</span><h3>Подтверждает</h3><p>Специалист банка видит отметку, норму и подсвеченное поле на скане. Последнее слово за ним.</p></div>
+    </div>
+    <p class="note">Концепт-макет для хакатона. Компании, номера, цены и рыночный диапазон вымышлены.</p>
+  </section>
+</div>
+
+<script>
+const BASE = {
+  contract: { no: 'UZ-K-2026/118', date: '2026-08-12', unit: 455, desc: 'Насосы гидравлические HP-200' },
+  lc: { no: 'ILC-7741', issued: '2026-08-20', amt: 46000, latestShip: '2026-09-25', expiry: '2026-10-31', desc: 'Hydraulic pumps model HP-200' },
+  inv: { no: 'INV-0931', date: '2026-09-23', unit: 455, qty: 100, contractNo: 'UZ-K-2026/118', desc: 'Насосы гидравлические HP-200', origin: 'Китай' },
+  pack: { qty: 100, gross: 2450, places: 20 },
+  smgs: { no: 'СМГС 24081577', date: '2026-09-22', gross: 2450, places: 20 },
+  cert: { origin: 'Китай', qty: 100 },
+  gtd: { hs: '8413.60', value: 45500 },
+  hs: '8413.60',
+  presented: '2026-10-06',
+  market: { lo: 380, hi: 520, med: 448 },
+  archive: ['СМГС 23990412', 'СМГС 24011876']
+};
+
+const SCENARIOS = [
+  { id: 'clean', name: 'Чистый пакет', sub: 'всё сходится', apply: s => s },
+  { id: 'late', name: 'Опоздание отгрузки', sub: 'дата в накладной позже :44C:', apply: s => { s.smgs.date = '2026-09-28'; s.presented = '2026-10-24'; return s; } },
+  { id: 'tbml', name: 'Завышение цены', sub: 'документы идеальны, цена нет', apply: s => { s.contract.unit = 1180; s.inv.unit = 1180; s.lc.amt = 120000; s.gtd.value = 118000; return s; } },
+  { id: 'swap', name: 'Подмена товара', sub: 'запчасти вместо насосов', apply: s => { s.inv.desc = 'Запасные части к насосам'; s.gtd.hs = '8413.91'; s.pack.gross = 1180; return s; } },
+  { id: 'dup', name: 'Повторная накладная', sub: 'одна отгрузка, два платежа', apply: s => { s.smgs.no = 'СМГС 23990412'; return s; } }
+];
+
+const DOCS = {
+  contract: { x: 110, y: 75, name: 'Контракт', tag: 'E-kontrakt' },
+  lc: { x: 330, y: 55, name: 'Аккредитив', tag: 'MT700' },
+  cert: { x: 550, y: 75, name: 'Сертификат', tag: 'происхождения' },
+  inv: { x: 330, y: 215, name: 'Инвойс', tag: 'INV-0931' },
+  gtd: { x: 110, y: 350, name: 'ГТД', tag: 'таможня' },
+  pack: { x: 330, y: 375, name: 'Упак. лист', tag: 'packing list' },
+  smgs: { x: 550, y: 350, name: 'Накладная', tag: 'СМГС ж/д' }
+};
+
+const fmt = n => n.toLocaleString('ru-RU');
+const days = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const ddmm = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+const addDays = (d, n) => { const t = new Date(d); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const total = s => s.inv.unit * s.inv.qty;
+
+// Каждое правило: пара документов (или один документ), движок, норма и проверка
+const RULES = [
+  { a: 'inv', b: 'lc', field: 'сумма', eng: 'rule', ref: 'UCP 600 ст. 18(b)', title: 'Сумма инвойса в пределах аккредитива',
+    check: s => total(s) <= s.lc.amt ? ['ok'] : ['bad', `Инвойс USD ${fmt(total(s))} больше :32B: USD ${fmt(s.lc.amt)}`] },
+  { a: 'inv', b: 'lc', field: 'товар', eng: 'ai', ref: 'UCP 600 ст. 18(c)', title: 'Описание товара соответствует аккредитиву', off: [0, 16],
+    check: s => /HP-200/.test(s.inv.desc) ? ['ok', 'Смысл совпадает (0,94)'] : ['bad', `«${s.inv.desc}» ≠ «${s.lc.desc}» (сходство 0,31)`] },
+  { a: 'contract', b: 'inv', field: 'цена, № контр.', eng: 'rule', ref: 'Валютный контроль', title: 'Инвойс выставлен в рамках контракта',
+    check: s => s.inv.unit === s.contract.unit && s.inv.contractNo === s.contract.no ? ['ok'] : ['bad', 'Цена или номер контракта не совпадают'] },
+  { a: 'inv', b: 'pack', field: 'кол-во', eng: 'rule', ref: 'UCP 600 ст. 14(d)', title: 'Количество: инвойс и упаковочный лист',
+    check: s => s.inv.qty === s.pack.qty ? ['ok'] : ['bad', `${s.inv.qty} ≠ ${s.pack.qty} шт.`] },
+  { a: 'pack', b: 'smgs', field: 'вес брутто', eng: 'rule', ref: 'UCP 600 ст. 14(d)', title: 'Вес и места: упаковочный лист и накладная',
+    check: s => s.pack.gross === s.smgs.gross && s.pack.places === s.smgs.places ? ['ok'] : ['bad', `Брутто ${fmt(s.pack.gross)} кг в упак. листе, ${fmt(s.smgs.gross)} кг в накладной`] },
+  { a: 'smgs', b: 'lc', field: 'дата отгрузки', eng: 'rule', ref: 'MT700 :44C:', title: 'Отгрузка не позже срока аккредитива',
+    check: s => s.smgs.date <= s.lc.latestShip ? ['ok'] : ['bad', `Отгружено ${ddmm(s.smgs.date)}, срок :44C: ${ddmm(s.lc.latestShip)}`] },
+  { a: 'cert', b: 'inv', field: 'страна, кол-во', eng: 'rule', ref: 'UCP 600 ст. 14(d)', title: 'Сертификат происхождения согласован с инвойсом',
+    check: s => s.cert.origin === s.inv.origin && s.cert.qty === s.inv.qty ? ['ok'] : ['bad', 'Страна или количество не совпадают'] },
+  { a: 'gtd', b: 'inv', field: 'ТН ВЭД, стоимость', eng: 'rule', ref: 'Таможенная декларация', title: 'Код ТН ВЭД и стоимость в ГТД',
+    check: s => s.gtd.hs !== s.hs ? ['bad', `В ГТД ${s.gtd.hs}, в инвойсе ${s.hs}`] : s.gtd.value !== total(s) ? ['bad', 'Таможенная стоимость ≠ сумма инвойса'] : ['ok'] },
+  { a: 'lc', eng: 'rule', ref: 'UCP 600 ст. 14(c)', title: 'Документы поданы вовремя',
+    check: s => { const d = days(s.smgs.date, s.presented); return d > 21 ? ['bad', `Подано через ${d} дн. после отгрузки, лимит 21`] : s.presented > s.lc.expiry ? ['bad', 'Аккредитив истёк'] : ['ok', `Через ${d} дн. после отгрузки`]; } },
+  { a: 'inv', eng: 'stat', ref: 'FATF: индикаторы TBML', title: 'Цена за единицу против рынка',
+    check: s => { const r = s.inv.unit / s.market.hi; return r > 1.5 ? ['bad', `USD ${fmt(s.inv.unit)} за шт., в ${(s.inv.unit / s.market.med).toFixed(1).replace('.', ',')} раза выше медианы. Документы при этом сходятся`] : r > 1 ? ['warn', 'Выше рыночного диапазона'] : ['ok']; } },
+  { a: 'smgs', eng: 'rule', ref: 'FATF: повторный документ', title: 'Накладная не использовалась раньше',
+    check: s => s.archive.includes(s.smgs.no) ? ['bad', `${s.smgs.no} уже была в пакете UZ-2026-0388 (оплачен 14.09)`] : ['ok'] }
+];
+
+const ENG = { rule: ['eng-rule', 'правило'], stat: ['eng-stat', 'статистика'], ai: ['eng-ai', 'ИИ'] };
+const COLOR = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)' };
+const RANK = { ok: 0, warn: 1, bad: 2 };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function run(sc) {
+  const s = sc.apply(structuredClone(BASE));
+  return { s, res: RULES.map(r => { const [st, msg] = r.check(s); return { ...r, st, msg }; }) };
+}
+
+function renderGraph(res) {
+  const nodeSt = {};
+  res.forEach(r => { [r.a, r.b].filter(Boolean).forEach(k => { if (!nodeSt[k] || RANK[r.st] > RANK[nodeSt[k]]) nodeSt[k] = r.st; }); });
+  let out = '';
+  res.filter(r => r.b).forEach(r => {
+    const A = DOCS[r.a], B = DOCS[r.b], [ox, oy] = r.off || [0, 0];
+    const dash = r.eng === 'ai' ? ' stroke-dasharray="6 5"' : '';
+    const w = r.st === 'ok' ? 2 : 4;
+    const pair = res.filter(q => q.b && ((q.a === r.a && q.b === r.b) || (q.a === r.b && q.b === r.a)));
+    const shift = pair.length > 1 ? (pair.indexOf(r) ? 7 : -7) : 0;
+    out += `<line x1="${A.x + shift}" y1="${A.y}" x2="${B.x + shift}" y2="${B.y}" stroke="${COLOR[r.st]}" stroke-width="${w}"${dash} stroke-linecap="round"/>`;
+    const mx = (A.x + B.x) / 2 + ox + shift * 3, my = (A.y + B.y) / 2 + oy;
+    const tw = r.field.length * 6.2 + 12;
+    out += `<rect x="${mx - tw / 2}" y="${my - 9}" width="${tw}" height="18" rx="4" fill="var(--surface)" stroke="${COLOR[r.st]}" stroke-width="1"/>`;
+    out += `<text class="elabel" x="${mx}" y="${my + 3.5}" text-anchor="middle" fill="${COLOR[r.st]}" style="fill:${COLOR[r.st]}">${esc(r.field)}</text>`;
+  });
+  Object.entries(DOCS).forEach(([k, d]) => {
+    const st = nodeSt[k] || 'ok';
+    const stroke = st === 'ok' ? 'var(--line)' : COLOR[st];
+    out += `<g><rect x="${d.x - 66}" y="${d.y - 25}" width="132" height="50" rx="7" fill="var(--surface)" stroke="${stroke}" stroke-width="${st === 'ok' ? 1.5 : 3}"/>`;
+    out += `<path d="M${d.x + 50} ${d.y - 25} h16 v16 z" fill="var(--bg)" stroke="${stroke}" stroke-width="1"/>`;
+    out += `<text x="${d.x}" y="${d.y - 2}" text-anchor="middle" font-size="14" font-weight="600">${esc(d.name)}</text>`;
+    out += `<text class="tag" x="${d.x}" y="${d.y + 14}" text-anchor="middle">${esc(d.tag)}</text></g>`;
+  });
+  document.getElementById('graph').innerHTML = out;
+}
+
+function renderFindings(res) {
+  const bad = res.filter(r => r.st !== 'ok').sort((x, y) => RANK[y.st] - RANK[x.st]);
+  const ok = res.filter(r => r.st === 'ok');
+  const docs = r => [r.a, r.b].filter(Boolean).map(k => DOCS[k].name).join(' ↔ ');
+  let html = bad.map(r => `<div class="f ${r.st}"><div class="t">${esc(r.title)}</div><div class="m">${esc(r.msg)}</div>
+    <div class="meta"><span class="chip ${ENG[r.eng][0]}">${ENG[r.eng][1]}</span><span class="chip">${esc(r.ref)}</span><span class="chip">${esc(docs(r))}</span></div></div>`).join('');
+  if (!bad.length) html += `<div class="f"><div class="t">Расхождений нет</div><div class="m">Пакет можно передавать на оплату после проверки специалистом.</div></div>`;
+  html += `<details class="passed"${bad.length ? '' : ' open'}><summary>Пройдено проверок: ${ok.length} из ${res.length}</summary><ul>${ok.map(r => `<li>${esc(r.title)} <span class="mono">· ${esc(r.ref)}</span></li>`).join('')}</ul></details>`;
+  document.getElementById('findings').innerHTML = html;
+}
+
+function renderVerdict(res) {
+  const c = { bad: 0, warn: 0, ok: 0 };
+  res.forEach(r => c[r.st]++);
+  const say = c.bad ? 'Вернуть на исправление' : c.warn ? 'Проверить вручную' : 'Можно платить';
+  document.getElementById('verdict').innerHTML =
+    `<span class="pill bad"><span class="n">${c.bad}</span> расхождений</span><span class="pill warn"><span class="n">${c.warn}</span> подозрений</span><span class="pill ok"><span class="n">${c.ok}</span> сходится</span><span class="say">${say}</span>`;
+}
+
+function renderStory(s) {
+  const late = s.smgs.date > s.lc.latestShip;
+  const deadline = addDays(s.smgs.date, 21);
+  const overdue = s.presented > deadline;
+  const ev = [
+    { d: s.contract.date, e: `Контракт ${s.contract.no} зарегистрирован в E-kontrakt` },
+    { d: s.lc.issued, e: `Открыт аккредитив ${s.lc.no} на USD ${fmt(s.lc.amt)}` },
+    { d: s.smgs.date, e: `Отгрузка по ${s.smgs.no}`, c: late ? 'bad' : 'ok' },
+    { d: s.inv.date, e: `Выставлен инвойс ${s.inv.no} на USD ${fmt(total(s))}` },
+    { d: s.lc.latestShip, e: 'Крайний срок отгрузки :44C:', c: 'limit' },
+    { d: deadline, e: 'Крайний срок подачи документов (21 день)', c: 'limit' },
+    { d: s.presented, e: 'Документы поданы в банк', c: overdue ? 'bad' : 'ok' },
+    { d: s.lc.expiry, e: 'Аккредитив истекает', c: 'limit' }
+  ].sort((a, b) => a.d.localeCompare(b.d));
+  document.getElementById('story').innerHTML = ev.map(x => `<li class="${x.c || ''}"><span class="d">${ddmm(x.d)}</span><span class="dot"></span><span class="e">${esc(x.e)}</span></li>`).join('');
+}
+
+function renderGauge(s) {
+  const max = Math.max(800, Math.ceil(s.inv.unit * 1.15 / 100) * 100);
+  const p = v => (v / max * 100).toFixed(2) + '%';
+  const r = s.inv.unit / s.market.hi;
+  const col = r > 1.5 ? 'var(--bad)' : r > 1 ? 'var(--warn)' : 'var(--ok)';
+  const text = r > 1.5 ? 'Цена в несколько раз выше рынка: признак вывода валюты через завышенный импорт.' : r > 1 ? 'Цена выше обычного диапазона.' : 'Цена в обычном диапазоне для этого кода.';
+  document.getElementById('gauge').innerHTML = `
+    <div><span class="big mono" style="color:${col}">USD ${fmt(s.inv.unit)}</span> <span class="note">за единицу в инвойсе</span></div>
+    <div class="track" role="img" aria-label="Цена ${s.inv.unit} против диапазона ${s.market.lo}–${s.market.hi}">
+      <div class="band" style="left:${p(s.market.lo)};width:calc(${p(s.market.hi)} - ${p(s.market.lo)})"></div>
+      <div class="med" style="left:${p(s.market.med)}"></div>
+      <div class="mark" style="left:${p(s.inv.unit)};background:${col}"></div>
+    </div>
+    <div class="scale"><span>0</span><span>${fmt(max / 2)}</span><span>${fmt(max)} USD</span></div>
+    <p>Зелёная зона: обычные цены импорта по коду, USD ${s.market.lo}–${s.market.hi}, медиана ${s.market.med} (пример, источник в продукте: UN Comtrade и таможенная статистика). ${text}</p>`;
+}
+
+function select(id) {
+  const sc = SCENARIOS.find(x => x.id === id);
+  document.querySelectorAll('#scen button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  const { s, res } = run(sc);
+  renderVerdict(res); renderGraph(res); renderFindings(res); renderStory(s); renderGauge(s);
+}
+
+document.getElementById('scen').innerHTML = SCENARIOS.map(x => `<button type="button" data-id="${x.id}" aria-pressed="false"><span>${esc(x.name)}</span><small>${esc(x.sub)}</small></button>`).join('');
+document.getElementById('scen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) select(b.dataset.id); });
+select('tbml');
+</script>
