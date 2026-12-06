@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IZ Trade Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Рабочий экран проверяющего: сверху вердикт и балл риска, в центре карта связей между документами,
+   справа находки, ниже — документ с подсвеченным полем, история сделки, цена против рынка, уведомление. */
+:root {
+  --bg: #E8ECF1; --surface: #F8FAFC; --ink: #142030; --muted: #5A6878; --line: #C8D1DB;
+  --accent: #2F45C6; --accent-soft: #DDE2FA;
+  --ok: #1F8A5B; --ok-soft: #D8F0E4; --warn: #B7791F; --warn-soft: #F8EBD3; --bad: #C8372D; --bad-soft: #F8DCD9;
+  --hl: #F2C200;
+  --f-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E141C; --surface: #16202B; --ink: #E5ECF4; --muted: #93A1B2; --line: #2A3746;
+  --accent: #8E9CFF; --accent-soft: #232C55;
+  --ok: #4CC38A; --ok-soft: #15382A; --warn: #E2A64A; --warn-soft: #3A2C14; --bad: #FF6B5E; --bad-soft: #451D1A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E141C; --surface: #16202B; --ink: #E5ECF4; --muted: #93A1B2; --line: #2A3746;
+  --accent: #8E9CFF; --accent-soft: #232C55;
+  --ok: #4CC38A; --ok-soft: #15382A; --warn: #E2A64A; --warn-soft: #3A2C14; --bad: #FF6B5E; --bad-soft: #451D1A; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; display: grid; gap: 14px; align-content: start; }
+.hint, .note { font-size: 13px; color: var(--muted); margin: 0; }
+.note { font-size: 12px; }
+button, select, input { font: inherit; color: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.brand { display: grid; gap: 4px; }
+.brand p { margin: 0; color: var(--muted); max-width: 62ch; }
+.stamp { font-family: var(--f-mono); font-size: 12px; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 4px; padding: 4px 8px; transform: rotate(-2deg); display: inline-block; justify-self: start; }
+.case { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--muted); }
+.case b { color: var(--ink); font-weight: 600; }
+.theme { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 13px; color: var(--muted); }
+
+/* Вердикт: три цвета — зелёный платить, жёлтый проверить/приостановить, красный вернуть/комплаенс */
+.verdict { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; border-radius: 12px; padding: 18px 20px; border: 2px solid var(--line); background: var(--surface); }
+.verdict.ok { border-color: var(--ok); background: var(--ok-soft); }
+.verdict.warn { border-color: var(--warn); background: var(--warn-soft); }
+.verdict.bad { border-color: var(--bad); background: var(--bad-soft); }
+.verdict .say { font-family: var(--f-display); font-size: 24px; font-weight: 700; }
+.verdict.ok .say { color: var(--ok); } .verdict.warn .say { color: var(--warn); } .verdict.bad .say { color: var(--bad); }
+.verdict .sub { font-size: 14px; color: var(--ink); }
+.verdict .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; background: var(--surface); border: 1px solid var(--line); }
+.pill .n { font-family: var(--f-mono); }
+.pill.bad { color: var(--bad); border-color: var(--bad); } .pill.warn { color: var(--warn); border-color: var(--warn); } .pill.ok { color: var(--ok); border-color: var(--ok); }
+.risk { display: grid; gap: 4px; justify-items: end; min-width: 170px; }
+.risk .num { font-family: var(--f-display); font-size: 34px; font-weight: 700; line-height: 1; }
+.risk .bar { width: 170px; height: 8px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.risk .bar i { display: block; height: 100%; }
+.risk small { font-size: 12px; color: var(--muted); }
+@media (max-width: 640px) { .verdict { grid-template-columns: 1fr; } .risk { justify-items: start; } .verdict .say { font-size: 20px; } }
+
+.grid { display: grid; grid-template-columns: 270px minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+@media (max-width: 1140px) { .grid { grid-template-columns: 1fr 1fr; } .graph-panel { grid-column: 1 / -1; order: -1; } }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.scen { display: grid; gap: 8px; }
+.scen button { text-align: left; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; display: grid; gap: 2px; }
+.scen button small { color: var(--muted); font-size: 12px; }
+.scen button:hover { border-color: var(--accent); }
+.scen button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.field select, .field input { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; min-width: 0; width: 100%; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; }
+:root[data-theme="dark"] .btn { color: #0E141C; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { color: #0E141C; } }
+.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.btn:disabled { opacity: .5; cursor: wait; }
+.answer { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; }
+.answer.ok { border-color: var(--ok); } .answer.bad { border-color: var(--bad); }
+.drop { border: 2px dashed var(--line); border-radius: 10px; padding: 18px 12px; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop ul { list-style: none; padding: 0; margin: 8px 0 0; font-family: var(--f-mono); font-size: 12px; color: var(--ink); }
+
+.graph-box { overflow-x: auto; }
+svg.graph { width: 100%; min-width: 560px; height: auto; display: block; }
+.graph text { font-family: var(--f-body); fill: var(--ink); }
+.graph .tag { font-family: var(--f-mono); font-size: 10px; fill: var(--muted); }
+.graph .elabel { font-family: var(--f-mono); font-size: 10px; }
+.graph .edge, .graph .node { cursor: pointer; }
+.graph .dim { opacity: .25; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+.filter { font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filter button { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; cursor: pointer; font-size: 12px; }
+
+.findings { display: grid; gap: 10px; }
+.f { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; cursor: pointer; background: var(--surface); text-align: left; width: 100%; }
+.f.bad, .f.flag { border-left-color: var(--bad); } .f.warn, .f.error { border-left-color: var(--warn); }
+.f[aria-expanded="true"] { border-color: var(--accent); border-left-width: 4px; box-shadow: 0 0 0 1px var(--accent); }
+.f .t { font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+.f .t .id { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-weight: 400; }
+.f .m { font-size: 13px; color: var(--muted); }
+.f .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+.f .more { display: grid; gap: 6px; font-size: 13px; padding-top: 6px; border-top: 1px dashed var(--line); margin-top: 4px; }
+.f .more table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.f .more td { padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.f .more td.lowc { background: color-mix(in srgb, var(--hl) 30%, transparent); }
+.f .ai { font-size: 12px; border-left: 2px dashed var(--muted); padding-left: 8px; color: var(--ink); }
+.chip { font-family: var(--f-mono); padding: 1px 7px; border-radius: 4px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.chip.eng-rule { color: var(--accent); border-color: var(--accent); }
+.chip.eng-stat { color: var(--warn); border-color: var(--warn); }
+.chip.eng-ai { color: var(--ink); border-style: dashed; }
+.chip.st-flag { color: var(--bad); border-color: var(--bad); font-weight: 600; }
+details.passed summary { cursor: pointer; color: var(--ok); font-weight: 600; font-size: 14px; }
+details.skipped summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+
+.lower { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .lower { grid-template-columns: 1fr; } }
+.stack { display: grid; gap: 20px; align-content: start; min-width: 0; }
+
+.viewer { display: grid; gap: 10px; }
+.page { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+.page img { display: block; width: 100%; height: auto; }
+.page .box { position: absolute; border: 2px solid var(--bad); border-radius: 2px; pointer-events: none; }
+.page .box.faint { opacity: .45; border-width: 1.5px; }
+.page .box.warn { border-color: var(--warn); }
+.page .box.lowc { border: 3px solid var(--hl); background: color-mix(in srgb, var(--hl) 22%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 35%, transparent); }
+.page .box span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; font-family: var(--f-mono); font-size: 10px; background: var(--ink); color: var(--surface); padding: 0 4px; border-radius: 2px; white-space: nowrap; }
+.page .box.lowc span { background: var(--hl); color: #142030; }
+pre.mt { margin: 0; font-family: var(--f-mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; white-space: pre; }
+
+ol.story { list-style: none; margin: 0; padding: 0; display: grid; }
+ol.story li { display: grid; grid-template-columns: 92px 14px minmax(0, 1fr); gap: 10px; align-items: start; padding-block: 6px; position: relative; font-size: 14px; }
+ol.story .d { font-family: var(--f-mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
+ol.story .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; background: var(--line); box-shadow: 0 0 0 3px var(--surface); position: relative; z-index: 1; }
+ol.story li::before { content: ""; position: absolute; left: 106px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+ol.story li.limit .dot { background: transparent; border: 2px solid var(--muted); width: 6px; height: 6px; }
+ol.story li.limit .e { color: var(--muted); font-style: italic; }
+ol.story li.bad .dot { background: var(--bad); } ol.story li.bad .e { color: var(--bad); font-weight: 600; }
+ol.story li.ok .dot { background: var(--ok); }
+
+.gauge { display: grid; gap: 10px; }
+.track { position: relative; height: 34px; background: var(--bg); border-radius: 6px; border: 1px solid var(--line); }
+.band { position: absolute; top: 0; bottom: 0; background: var(--ok-soft); }
+.band.core { border-left: 1px solid var(--ok); border-right: 1px solid var(--ok); background: color-mix(in srgb, var(--ok) 25%, transparent); }
+.med { position: absolute; top: 4px; bottom: 4px; width: 2px; background: var(--ok); }
+.mark { position: absolute; top: -6px; bottom: -6px; width: 4px; border-radius: 2px; transform: translateX(-2px); transition: left .4s ease; }
+.scale { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.gauge .big { font-family: var(--f-display); font-size: 22px; }
+.gauge p { margin: 0; font-size: 13px; color: var(--muted); }
+
+.parts { display: grid; gap: 6px; font-size: 13px; }
+.parts div { display: grid; grid-template-columns: 44px minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
+.parts .pb { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+.parts .pb i { display: block; height: 100%; }
+.notice pre { white-space: pre-wrap; font-family: var(--f-mono); font-size: 12px; margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.lock { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .how { grid-template-columns: 1fr; } }
+.how > div { display: grid; gap: 6px; align-content: start; }
+.how .k { font-family: var(--f-mono); font-size: 12px; color: var(--accent); }
+.how h3 { font-size: 16px; font-weight: 500; }
+.how p { margin: 0; font-size: 14px; color: var(--muted); }
+.norms { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 8px; font-size: 14px; max-width: calc(100vw - 32px); z-index: 10; }
+.loading { opacity: .55; transition: opacity .15s; }
+@media (prefers-reduced-motion: reduce) { .mark { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div class="brand">
+      <span class="stamp">IZ · izni ko'r — видеть след</span>
+      <h1>IZ Trade Trace</h1>
+      <p>Проверка пакета документов внешнеторговой сделки. ИИ читает, правила решают, человек подтверждает.</p>
+    </div>
+    <div style="display:grid;gap:8px;justify-items:end">
+      <div class="case" id="case"></div>
+      <button class="theme" id="theme" type="button">Тема</button>
+    </div>
+  </header>
+
+  <section class="verdict" id="verdict" aria-live="polite"></section>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="h-src">
+      <h2 id="h-src">Пакет на проверку</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="demo" aria-selected="true">Демо</button>
+        <button role="tab" data-tab="fake" aria-selected="false">Фальсификатор</button>
+        <button role="tab" data-tab="upload" aria-selected="false">Свои файлы</button>
+      </div>
+      <div data-pane="demo" class="scen" id="scen"></div>
+      <div data-pane="fake" hidden style="display:grid;gap:10px">
+        <p class="hint">Выберите ошибку из 36 типов или допустимое отличие. Сервер соберёт случайный пакет, сделает из него PDF, прочитает и проверит. Потом сравним с ключом ответа.</p>
+        <label class="field">Что внедрить<select id="mut"></select></label>
+        <label class="field">Номер пакета (seed)<input id="seed" type="number" min="1" value="1"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="go-fake" type="button">Собрать и проверить</button><button class="btn ghost" id="go-rnd" type="button">Наугад</button></div>
+        <div id="answer"></div>
+      </div>
+      <div data-pane="upload" hidden style="display:grid;gap:10px">
+        <div class="drop" id="drop" tabindex="0" role="button">Перетащите PDF документов и <span class="mono">mt700.txt</span><br>или нажмите, чтобы выбрать<ul id="flist"></ul></div>
+        <input type="file" id="fin" multiple accept=".pdf,.txt" hidden>
+        <label class="field">Дата подачи в банк<input id="presented" type="date"></label>
+        <button class="btn" id="go-up" type="button" disabled>Проверить</button>
+        <p class="note">Читаются PDF с текстовым слоем в вёрстке системы (подписи «English / Русский:»). Сканы и фото — через OCR, следующий этап.</p>
+      </div>
+    </section>
+
+    <section class="panel graph-panel" aria-labelledby="h-graph">
+      <h2 id="h-graph">Карта согласованности</h2>
+      <div class="graph-box"><svg class="graph" id="graph" viewBox="0 0 660 430" role="img" aria-label="Связи между документами сделки"></svg></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--ok)"></i>сходится</span>
+        <span><i class="sw" style="background:var(--warn)"></i>подозрение</span>
+        <span><i class="sw" style="background:var(--bad)"></i>расхождение</span>
+        <span>нажмите на линию или документ — останутся только его проверки</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-find">
+      <h2 id="h-find">Что найдено</h2>
+      <div class="filter" id="filter" hidden></div>
+      <div class="findings" id="findings"></div>
+    </section>
+  </div>
+
+  <div class="lower">
+    <div class="stack">
+      <section class="panel" aria-labelledby="h-doc">
+        <h2 id="h-doc">Документ</h2>
+        <div class="tabs" id="doctabs" role="tablist"></div>
+        <div class="viewer" id="viewer"></div>
+      </section>
+      <section class="panel notice" aria-labelledby="h-notice" id="notice-panel">
+        <h2 id="h-notice">Ответ клиенту</h2>
+        <div id="notice"></div>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="panel" aria-labelledby="h-risk">
+        <h2 id="h-risk">Из чего сложился балл риска</h2>
+        <div class="parts" id="parts"></div>
+      </section>
+      <section class="panel" aria-labelledby="h-price">
+        <h2 id="h-price">Цена против рынка</h2>
+        <div class="gauge" id="gauge"></div>
+      </section>
+      <section class="panel" aria-labelledby="h-story">
+        <h2 id="h-story">История сделки</h2>
+        <ol class="story" id="story"></ol>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="h-how">
+    <h2 id="h-how">Как принимается решение</h2>
+    <div class="how">
+      <div><span class="k">шаг 1 · ИИ</span><h3>Читает документы</h3><p>Достаёт поля (сумма, вес, даты, код ТН ВЭД) и запоминает, где на странице каждое. Если не уверен — поле обводится жёлтым, и вернуть пакет по нему система не даст.</p></div>
+      <div><span class="k">шаг 2 · правила</span><h3>Решают</h3><p>Обычный код: «сумма инвойса ≤ сумма аккредитива». Один и тот же пакет всегда даёт один ответ, у каждой отметки есть норма: статья UCP 600, требование валютного контроля, индикатор FATF.</p></div>
+      <div><span class="k">шаг 3 · человек</span><h3>Подтверждает</h3><p>Специалист видит отметку, норму и поле на документе. Последнее слово за ним.</p></div>
+    </div>
+    <div class="norms" id="norms"></div>
+    <p class="note">Данные демо вымышлены. Рыночные цены, E-kontrakt и санкционный список — учебные.</p>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const API = new URLSearchParams(location.search).get('api') || '';
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => typeof n === 'number' ? n.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) : esc(n);
+
+// Цвета: три уровня на экране. flag (комплаенс) рисуется красным, error — жёлтым.
+const TONE = { ok: 'ok', skip: 'ok', warn: 'warn', error: 'warn', bad: 'bad', flag: 'bad' };
+const COLOR = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)' };
+const RANK = { skip: -1, ok: 0, warn: 1, error: 1, bad: 2, flag: 3 };
+const VTONE = { pay: 'ok', review: 'warn', hold: 'warn', return: 'bad', escalate: 'bad' };
+const VSUB = {
+  pay: 'Все проверки сошлись. Специалист подтверждает оплату.',
+  review: 'Есть подозрения или неуверенно прочитанные поля — сверьте вручную.',
+  hold: 'Нарушение валютного контроля: операцию приостановить, запросить документы у клиента.',
+  return: 'Расхождения по аккредитиву: одно уведомление со всеми расхождениями (UCP 600 ст. 16).',
+  escalate: 'Признак отмывания или санкций. Передать в комплаенс. Клиенту не сообщать.',
+};
+const ENG = { rule: ['eng-rule', 'правило'], stat: ['eng-stat', 'статистика'], ai: ['eng-ai', 'ИИ'] };
+const ST = { flag: 'комплаенс', bad: 'расхождение', warn: 'подозрение', error: 'ошибка правила', ok: 'сходится', skip: 'не применимо' };
+const TRANSPORT = ['rail_waybill', 'road_cmr', 'bill_of_lading', 'air_waybill'];
+// Позиции узлов карты по типу документа
+const POS = {
+  contract: [110, 75, 'Контракт'], lc: [330, 55, 'Аккредитив'], origin_cert: [550, 75, 'Сертификат'],
+  invoice: [330, 215, 'Инвойс'], customs: [110, 350, 'ГТД'], packing: [330, 375, 'Упак. лист'], transport: [550, 350, 'Накладная'],
+};
+const TAG = { contract: 'E-kontrakt', lc: 'MT700', origin_cert: 'происхождения', customs: 'таможня', packing: 'packing list',
+  rail_waybill: 'СМГС ж/д', road_cmr: 'CMR', bill_of_lading: 'коносамент', air_waybill: 'авиа' };
+
+let S = { data: null, sel: null, filter: null, doc: null };
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 5000); }
+
+async function api(path, opt) {
+  const r = await fetch(API + path, opt);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(typeof m === 'string' ? m : JSON.stringify(m)); }
+  return r.json();
+}
+
+async function load(fn) {
+  $('app').classList.add('loading');
+  try { const d = await fn(); show(d); return d; }
+  catch (e) { toast('Ошибка: ' + e.message); }
+  finally { $('app').classList.remove('loading'); }
+}
+
+// --- данные пакета ---
+const docsOf = d => d.result.docs;
+const slot = t => TRANSPORT.includes(t) ? 'transport' : t;
+function resolve(key) {  // id или тип документа из находки → узел карты
+  const doc = docsOf(S.data).find(x => x.id === key) || docsOf(S.data).find(x => x.type === key || (TRANSPORT.includes(key) && TRANSPORT.includes(x.type)));
+  return doc ? slot(doc.type) : (POS[slot(key)] ? slot(key) : null);
+}
+const nodesOf = f => [...new Set((f.docs || []).map(resolve).filter(Boolean))];
+const field = (doc, k) => { const v = doc?.fields?.[k]; return v && typeof v === 'object' && 'v' in v ? v.v : v; };
+const pdoc = t => S.data.package.docs.find(x => x.type === t || (t === 'transport' && TRANSPORT.includes(x.type)));
+
+function show(d) {
+  S = { data: d, sel: null, filter: null, doc: null };
+  const firstBad = d.result.findings.find(f => RANK[f.status] > 0);
+  const loc = firstBad && firstBad.src.find(s => s.loc);
+  S.doc = loc ? stem(loc.loc.file) : (d.files_key ? 'invoice' : 'lc');
+  if (firstBad) S.sel = firstBad.rule;
+  render();
+}
+const stem = f => String(f).replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
+
+function render() {
+  renderCase(); renderVerdict(); renderGraph(); renderFindings(); renderDocs(); renderNotice(); renderParts(); renderGauge(); renderStory();
+  $('norms').innerHTML = `<span>Правила версии <b class="mono">${esc(S.data.result.rules_version)}</b></span>` +
+    (S.data.result.norms || []).map(n => `<span>${esc(n.name)}: ${esc(n.edition)}</span>`).join('');
+}
+
+function renderCase() {
+  const lc = pdoc('lc'), inv = pdoc('invoice'), w = pdoc('transport');
+  const goods = (field(inv, 'lines') || [])[0]?.goods || field(lc, 'goods') || '';
+  $('case').innerHTML = [
+    `<span>Пакет <b class="mono">${esc(S.data.package.package_id)}</b></span>`,
+    goods && `<span>Товар <b>${esc(goods)}</b></span>`,
+    w && `<span>${esc(field(w, 'from'))} → <b>${esc(field(w, 'to'))}</b></span>`,
+    lc && `<span>Аккредитив <b class="mono">${esc(field(lc, 'no'))}</b> · UCP 600</span>`,
+  ].filter(Boolean).join('');
+}
+
+function renderVerdict() {
+  const r = S.data.result, c = r.counts, tone = VTONE[r.verdict], k = r.risk;
+  const rc = k.level === 'high' ? 'var(--bad)' : k.level === 'medium' ? 'var(--warn)' : 'var(--ok)';
+  const v = $('verdict'); v.className = 'verdict ' + tone;
+  v.innerHTML = `<div><div class="say">${esc(r.verdict_text)}</div><div class="sub">${esc(VSUB[r.verdict])}</div>
+    ${r.missing_core?.length ? `<div class="sub"><b>Нет основных документов:</b> ${esc(r.missing_core.join(', '))}</div>` : ''}
+    <div class="row">
+      ${c.flag ? `<span class="pill bad"><span class="n">${c.flag}</span> в комплаенс</span>` : ''}
+      <span class="pill bad"><span class="n">${c.bad}</span> расхождений</span>
+      <span class="pill warn"><span class="n">${c.warn + c.error}</span> подозрений</span>
+      <span class="pill ok"><span class="n">${c.ok}</span> сходится</span>
+      <span class="note mono">${esc(r.elapsed_ms)} мс · правила ${esc(r.rules_version)}</span>
+    </div></div>
+    <div class="risk" aria-label="Балл риска ${k.score} из 100"><small>балл риска</small><div class="num mono" style="color:${rc}">${k.score}</div>
+      <div class="bar"><i style="width:${k.score}%;background:${rc}"></i></div><small>${esc(k.level_text)} · из 100</small></div>`;
+}
+
+function edges() {
+  const map = new Map();
+  S.data.result.findings.forEach(f => {
+    if (f.status === 'skip') return;
+    const n = nodesOf(f);
+    if (n.length !== 2) return;
+    const key = [...n].sort().join('|');
+    const e = map.get(key) || { a: n[0], b: n[1], st: 'ok', rules: [] };
+    if (RANK[f.status] > RANK[e.st]) e.st = f.status;
+    e.rules.push(f.rule); map.set(key, e);
+  });
+  return [...map.values()];
+}
+
+function renderGraph() {
+  const nodeSt = {};
+  S.data.result.findings.forEach(f => { if (f.status === 'skip') return; nodesOf(f).forEach(k => { if (!(k in nodeSt) || RANK[f.status] > RANK[nodeSt[k]]) nodeSt[k] = f.status; }); });
+  const present = new Set(docsOf(S.data).map(d => slot(d.type)));
+  const flt = S.filter;
+  let out = '';
+  edges().forEach(e => {
+    const [ax, ay] = POS[e.a], [bx, by] = POS[e.b], col = COLOR[TONE[e.st]];
+    const on = !flt || (flt.length === 2 ? flt.includes(e.a) && flt.includes(e.b) : flt.includes(e.a) || flt.includes(e.b));
+    const w = RANK[e.st] > 0 ? 4 : 2;
+    const label = e.rules.length > 3 ? e.rules.slice(0, 2).join('·') + ` +${e.rules.length - 2}` : e.rules.join('·');
+    const mx = (ax + bx) / 2, my = (ay + by) / 2, tw = label.length * 6.2 + 12;
+    out += `<g class="edge${on ? '' : ' dim'}" data-a="${e.a}" data-b="${e.b}" tabindex="0" role="button" aria-label="${esc(POS[e.a][2])} и ${esc(POS[e.b][2])}: ${esc(ST[e.st])}">
+      <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="transparent" stroke-width="16"/>
+      <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>
+      <rect x="${mx - tw / 2}" y="${my - 9}" width="${tw}" height="18" rx="4" fill="var(--surface)" stroke="${col}"/>
+      <text class="elabel" x="${mx}" y="${my + 3.5}" text-anchor="middle" style="fill:${col}">${esc(label)}</text></g>`;
+  });
+  Object.entries(POS).forEach(([k, [x, y, name]]) => {
+    if (!present.has(k)) return;
+    const st = nodeSt[k] || 'ok', tone = TONE[st], stroke = tone === 'ok' ? 'var(--line)' : COLOR[tone];
+    const d = docsOf(S.data).find(z => slot(z.type) === k);
+    const on = !flt || flt.includes(k);
+    out += `<g class="node${on ? '' : ' dim'}" data-k="${k}" tabindex="0" role="button" aria-label="${esc(name)}: ${esc(ST[st])}">
+      <rect x="${x - 66}" y="${y - 25}" width="132" height="50" rx="7" fill="var(--surface)" stroke="${stroke}" stroke-width="${tone === 'ok' ? 1.5 : 3}"/>
+      <path d="M${x + 50} ${y - 25} h16 v16 z" fill="var(--bg)" stroke="${stroke}"/>
+      <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="14" font-weight="600">${esc(name)}</text>
+      <text class="tag" x="${x}" y="${y + 14}" text-anchor="middle">${esc(st === 'flag' ? '⚑ комплаенс' : TAG[d?.type] || '')}</text></g>`;
+  });
+  $('graph').innerHTML = out;
+}
+
+function srcRows(f) {
+  return f.src.map(s => `<tr><td class="mono">${esc(s.path)}</td><td class="mono${s.conf < 0.8 ? ' lowc' : ''}">${s.value == null ? '—' : fmt(s.value)}</td>
+    <td class="mono${s.conf < 0.8 ? ' lowc' : ''}" title="уверенность распознавания">${s.conf < 1 ? s.conf.toFixed(2) : ''}</td></tr>`).join('');
+}
+
+function card(f) {
+  const open = S.sel === f.rule;
+  const names = nodesOf(f).map(k => POS[k][2]).join(' ↔ ');
+  return `<button type="button" class="f ${f.status}" data-rule="${f.rule}" aria-expanded="${open}">
+    <span class="t"><span class="id">${f.rule}</span>${esc(f.title)}</span>
+    <span class="m">${esc(f.msg)}</span>
+    <span class="meta"><span class="chip st-${f.status}">${esc(ST[f.status])}</span><span class="chip ${ENG[f.engine]?.[0] || ''}">${esc(ENG[f.engine]?.[1] || f.engine)}</span>${names ? `<span class="chip">${esc(names)}</span>` : ''}</span>
+    ${open ? `<span class="more"><span><b>Норма:</b> ${esc(f.ref)}</span>
+      ${f.src.length ? `<table>${srcRows(f)}</table>` : ''}
+      ${f.ai_note ? `<span class="ai"><b>Пояснение локальной модели</b> (статус не меняет): ${esc(f.ai_note)}</span>` : ''}
+      ${f.src.some(s => s.loc) ? `<span class="note">Поле подсвечено на документе ниже.</span>` : ''}</span>` : ''}
+  </button>`;
+}
+
+function renderFindings() {
+  const flt = S.filter;
+  const inF = f => !flt || (flt.length === 2 ? flt.every(k => nodesOf(f).includes(k)) : nodesOf(f).includes(flt[0]));
+  const all = S.data.result.findings.filter(inF);
+  const hit = all.filter(f => RANK[f.status] > 0), ok = all.filter(f => f.status === 'ok'), skip = all.filter(f => f.status === 'skip');
+  $('filter').hidden = !flt;
+  if (flt) $('filter').innerHTML = `Только: <b>${esc(flt.map(k => POS[k][2]).join(' ↔ '))}</b> <button type="button" id="unfilter">показать все</button>`;
+  let html = hit.map(card).join('');
+  if (!hit.length) html += `<div class="f" style="cursor:default"><span class="t">Расхождений нет</span><span class="m">${flt ? 'По этой связи все проверки сошлись.' : 'Пакет можно передавать на оплату после проверки специалистом.'}</span></div>`;
+  html += `<details class="passed"${hit.length ? '' : ' open'}><summary>Сходится: ${ok.length}</summary><ul>${ok.map(f => `<li><span class="mono">${f.rule}</span> ${esc(f.title)}${f.msg ? ` — ${esc(f.msg)}` : ''}</li>`).join('')}</ul></details>`;
+  if (skip.length) html += `<details class="skipped"><summary>Не применимо к этому пакету: ${skip.length}</summary><ul>${skip.map(f => `<li><span class="mono">${f.rule}</span> ${esc(f.title)}${f.msg ? ` — ${esc(f.msg)}` : ''}</li>`).join('')}</ul></details>`;
+  $('findings').innerHTML = html;
+}
+
+function renderDocs() {
+  const docs = S.data.package.docs;
+  $('doctabs').innerHTML = docs.map(d => `<button role="tab" data-doc="${esc(d.id)}" aria-selected="${d.id === S.doc}">${esc(docsOf(S.data).find(x => x.id === d.id)?.name || d.id)}</button>`).join('');
+  const d = docs.find(x => x.id === S.doc) || docs[0];
+  if (!d) { $('viewer').innerHTML = ''; return; }
+  if (d.type === 'lc') {
+    $('viewer').innerHTML = S.data.mt700 ? `<p class="hint">Аккредитив приходит текстом SWIFT MT700 и разбирается кодом, без ИИ.</p><pre class="mt">${esc(S.data.mt700)}</pre>` : '<p class="hint">Аккредитив передан полями.</p>';
+    return;
+  }
+  if (!S.data.files_key) { $('viewer').innerHTML = '<p class="hint">Пакет передан как JSON — страницы документа нет.</p>'; return; }
+  // Рамки: выбранная находка — ярко, остальные сработавшие — бледно. Неуверенное поле — жёлтая рамка.
+  const boxes = [];
+  S.data.result.findings.forEach(f => {
+    if (RANK[f.status] <= 0) return;
+    f.src.forEach(s => {
+      const L = s.loc;
+      if (!L || !L.bbox || !L.page_size || stem(L.file) !== d.id) return;
+      const [x0, t, x1, b] = L.bbox, [w, h] = L.page_size, pad = 2;
+      boxes.push({ sel: f.rule === S.sel, low: s.conf < 0.8, tone: TONE[f.status], label: `${f.rule} · ${s.path.split('.').pop()}${s.conf < 0.8 ? ` · conf ${s.conf.toFixed(2)}` : ''}`,
+        css: `left:${(x0 - pad) / w * 100}%;top:${(t - pad) / h * 100}%;width:${(x1 - x0 + 2 * pad) / w * 100}%;height:${(b - t + 2 * pad) / h * 100}%` });
+    });
+  });
+  const seen = new Set();
+  const html = boxes.sort((a, b) => a.sel - b.sel).filter(x => { const k = x.css + x.sel; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(x => `<div class="box ${x.low ? 'lowc' : x.tone}${x.sel ? '' : ' faint'}" style="${x.css}">${x.sel ? `<span>${esc(x.label)}</span>` : ''}</div>`).join('');
+  $('viewer').innerHTML = `<div class="page"><img alt="Страница: ${esc(d.id)}" src="${API}/api/files/${encodeURIComponent(S.data.files_key)}/${encodeURIComponent(d.id)}.png?scale=2">${html}</div>
+    <p class="note">Жёлтая рамка — поле прочитано неуверенно (ниже 0,8): по нему система не вернёт пакет, только попросит сверить. <a href="${API}/api/files/${encodeURIComponent(S.data.files_key)}/${encodeURIComponent(d.id)}.pdf" target="_blank" rel="noopener">Открыть PDF</a></p>`;
+}
+
+function renderNotice() {
+  const r = S.data.result;
+  let html;
+  if (r.verdict === 'escalate') html = `<div class="lock"><b>Уведомление клиенту не формируется.</b> Пакет передаётся в комплаенс; сообщать клиенту о подозрении нельзя (запрет информирования). Оплата не проводится до решения комплаенса.</div>`;
+  else if (r.notice) html = `<p class="hint">${esc(r.notice.swift)} · ${esc(r.notice.rule)} · расхождений: ${r.notice.count} · срок: ${esc(r.notice.deadline_note)}. Расхождение, не названное здесь, позже заявить нельзя (ст. 16(f)).</p>
+    <pre>${esc(r.notice.text)}</pre><div><button class="btn ghost" type="button" id="copy">Скопировать текст</button></div>`;
+  else if (r.verdict === 'hold') html = `<p class="hint">Запросить у клиента документы, закрывающие нарушение валютного контроля:</p><ul>${r.findings.filter(f => f.status === 'bad').map(f => `<li>${esc(f.msg)} <span class="mono note">· ${esc(f.ref)}</span></li>`).join('')}</ul>`;
+  else if (r.verdict === 'review') html = `<p class="hint">Ответ клиенту готовится после ручной проверки специалистом.</p>`;
+  else html = `<p class="hint">Расхождений нет — уведомление об отказе не требуется.</p>`;
+  $('notice').innerHTML = html;
+}
+
+function renderParts() {
+  const k = S.data.result.risk;
+  $('parts').innerHTML = k.parts.length ? k.parts.map(p => `<div><span class="mono">${p.rule}</span><span>${esc(p.title)}<span class="pb"><i style="width:${p.points}%;background:${COLOR[TONE[p.status]]}"></i></span></span><span class="mono" style="text-align:right">+${p.points}</span></div>`).join('')
+    + `<p class="note">Балл не меняет вердикт — он задаёт порядок очереди. Санкции и признаки отмывания весят больше, самопроверка распознавания — меньше.</p>`
+    : '<p class="hint">Ни одна проверка не сработала — балл 0.</p>';
+}
+
+function renderGauge() {
+  const p = S.data.result.price, f13 = S.data.result.findings.find(f => f.rule === 'R13');
+  if (!p || !p.per_unit) { $('gauge').innerHTML = `<p>${esc(f13?.msg || 'Для этого кода ТН ВЭД нет рыночного эталона.')}</p>`; return; }
+  const q = p.per_unit, v = p.unit_price_usd, max = Math.max(q.p95 * 1.15, v * 1.12);
+  const pc = x => (x / max * 100).toFixed(2) + '%';
+  const col = COLOR[TONE[f13?.status || 'ok']];
+  $('gauge').innerHTML = `
+    <div><span class="big mono" style="color:${col}">USD ${fmt(v)}</span> <span class="note">за единицу · ТН ВЭД <span class="mono">${esc(p.hs)}</span> ${esc(p.name || '')}</span></div>
+    <div class="track" role="img" aria-label="Цена ${v} против диапазона ${q.p5}–${q.p95}">
+      <div class="band" style="left:${pc(q.p5)};width:calc(${pc(q.p95)} - ${pc(q.p5)})"></div>
+      <div class="band core" style="left:${pc(q.p25)};width:calc(${pc(q.p75)} - ${pc(q.p25)})"></div>
+      <div class="med" style="left:${pc(q.p50)}"></div>
+      <div class="mark" style="left:${pc(v)};background:${col}"></div>
+    </div>
+    <div class="scale"><span>0</span><span>${fmt(Math.round(max / 2))}</span><span>${fmt(Math.round(max))} USD</span></div>
+    <p>Светлая зона — 90% цен импорта по коду (USD ${fmt(q.p5)}–${fmt(q.p95)}), тёмная — половина сделок, линия — медиана ${fmt(q.p50)}. Эталон: ${fmt(p.n)} сделок, источник: <b>${esc(p.source === 'synthetic' ? 'синтетический (в продукте — UN Comtrade)' : p.source)}</b>. ${v > q.p95 ? `<b>Цена в ${fmt(+(v / q.p50).toFixed(1))} раза выше медианы</b> — признак завышения для комплаенса, не доказательство.` : v < q.p5 ? '<b>Цена ниже обычного диапазона</b> — признак занижения.' : 'Цена в обычном диапазоне.'}</p>`;
+}
+
+function renderStory() {
+  $('story').innerHTML = S.data.result.timeline.map(x => `<li class="${esc(x.kind)}"><span class="d">${esc(x.label)}</span><span class="dot"></span><span class="e">${esc(x.text)}</span></li>`).join('');
+}
+
+// --- события ---
+$('findings').addEventListener('click', e => {
+  if (e.target.id === 'unfilter') { S.filter = null; renderGraph(); renderFindings(); return; }
+  const b = e.target.closest('.f[data-rule]'); if (!b) return;
+  S.sel = S.sel === b.dataset.rule ? null : b.dataset.rule;
+  const f = S.data.result.findings.find(x => x.rule === S.sel);
+  const loc = f?.src.find(s => s.loc && s.conf < 0.8) || f?.src.find(s => s.loc);
+  if (loc) S.doc = stem(loc.loc.file);
+  renderFindings(); renderDocs();
+});
+function graphPick(e) {
+  const g = e.target.closest('.edge, .node'); if (!g) return;
+  const flt = g.classList.contains('edge') ? [g.dataset.a, g.dataset.b] : [g.dataset.k];
+  S.filter = S.filter && S.filter.join() === flt.join() ? null : flt;
+  renderGraph(); renderFindings();
+}
+$('graph').addEventListener('click', graphPick);
+$('graph').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); graphPick(e); } });
+$('doctabs').addEventListener('click', e => { const b = e.target.closest('[data-doc]'); if (b) { S.doc = b.dataset.doc; renderDocs(); } });
+$('notice').addEventListener('click', e => {
+  if (e.target.id !== 'copy') return;
+  navigator.clipboard?.writeText(S.data.result.notice.text).then(() => toast('Текст уведомления скопирован'), () => toast('Не удалось скопировать'));
+});
+
+document.querySelector('.tabs[role=tablist]').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+});
+
+// Демо: валютный контроль первым (так договорились начинать защиту), аккредитивы следом
+const ORDER = ['advance', 'clean', 'tolerant', 'late', 'swap', 'tbml', 'dup', 'sanctions', 'lowconf'];
+async function initScenarios() {
+  const list = await api('/api/scenarios');
+  list.sort((a, b) => (ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99);
+  $('scen').innerHTML = list.map(x => `<button type="button" data-id="${esc(x.id)}" aria-pressed="false"><span>${esc(x.name)}</span><small>${esc(x.sub)}</small></button>`).join('');
+  const pick = id => {
+    document.querySelectorAll('#scen button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+    history.replaceState(null, '', '#' + id);
+    return load(() => api(`/api/scenarios/${encodeURIComponent(id)}?via=pdf`));
+  };
+  $('scen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(b.dataset.id); });
+  const start = location.hash.slice(1);
+  pick(list.some(x => x.id === start) ? start : list[0].id);
+}
+
+// Фальсификатор
+let MUTS = [];
+async function initFake() {
+  MUTS = await api('/api/mutations');
+  const opt = m => `<option value="${esc(m.id)}">${esc(m.title)}</option>`;
+  const err = MUTS.filter(m => m.kind === 'error'), ok = MUTS.filter(m => m.kind !== 'error');
+  $('mut').innerHTML = `<optgroup label="Ошибки и схемы (${err.length})">${err.map(opt).join('')}</optgroup><optgroup label="Допустимые отличия — должно пройти (${ok.length})">${ok.map(opt).join('')}</optgroup>`;
+}
+async function runFake() {
+  const mut = $('mut').value, seed = +$('seed').value || 1;
+  $('go-fake').disabled = $('go-rnd').disabled = true;
+  document.querySelectorAll('#scen button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  const d = await load(() => api(`/api/random?mut=${encodeURIComponent(mut)}&seed=${seed}`));
+  $('go-fake').disabled = $('go-rnd').disabled = false;
+  if (!d) return;
+  const k = d.key, benign = d.mut.kind !== 'error';
+  const good = benign ? !k.extra.length : !k.missed.length;
+  $('answer').innerHTML = `<div class="answer ${good ? 'ok' : 'bad'}">
+    <div><b>Внедрено:</b> ${esc(d.mut.title)}</div>
+    ${benign ? `<div>Допустимое отличие: правила должны промолчать. ${k.extra.length ? `<b style="color:var(--bad)">Ложное срабатывание: ${esc(k.extra.join(', '))}</b>` : '<b style="color:var(--ok)">Ложных срабатываний нет ✓</b>'}</div>`
+      : `<div>Должно сработать: <span class="mono">${esc(k.expect.join(', ') || '—')}</span></div>
+         <div>${k.missed.length ? `<b style="color:var(--bad)">Пропущено: ${esc(k.missed.join(', '))}</b> — честно показываем слабое место` : '<b style="color:var(--ok)">Найдено ✓</b>'}</div>`}
+    ${k.fired.length ? `<div class="note">Сработало: <span class="mono">${esc(k.fired.join(', '))}</span></div>` : ''}
+  </div>`;
+}
+$('go-fake').addEventListener('click', runFake);
+$('go-rnd').addEventListener('click', () => {
+  const err = MUTS.filter(m => m.kind === 'error');
+  $('mut').value = err[Math.floor(Math.random() * err.length)].id;
+  $('seed').value = 1 + Math.floor(Math.random() * 999);
+  runFake();
+});
+
+// Свои файлы
+let FILES = [];
+function setFiles(list) {
+  FILES = [...list].filter(f => /\.(pdf|txt)$/i.test(f.name));
+  $('flist').innerHTML = FILES.map(f => `<li>${esc(f.name)}</li>`).join('');
+  $('go-up').disabled = !FILES.length;
+}
+const drop = $('drop');
+drop.addEventListener('click', () => $('fin').click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fin').click(); } });
+$('fin').addEventListener('change', e => setFiles(e.target.files));
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => setFiles(e.dataTransfer.files));
+$('go-up').addEventListener('click', () => {
+  const fd = new FormData();
+  FILES.forEach(f => fd.append('files', f));
+  if ($('presented').value) fd.append('presented', $('presented').value);
+  document.querySelectorAll('#scen button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  load(() => api('/api/check/files', { method: 'POST', body: fd }));
+});
+
+// Тема
+$('theme').addEventListener('click', () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('tt-theme', r.dataset.theme); } catch {}
+});
+try { const t = localStorage.getItem('tt-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+
+initScenarios().catch(e => toast('Сервер не отвечает: ' + e.message));
+initFake().catch(() => {});
+</script>
+</body>
+</html>

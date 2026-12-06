@@ -11,6 +11,21 @@ from .reference import Reference
 
 CONF_MIN = 0.8  # ниже — поле считается ненадёжным, по нему нельзя ставить bad/flag
 
+# Версия набора правил и редакции норм: в каждом ответе, чтобы на вопрос аудитора «по какой редакции?» был ответ.
+RULES_VERSION = "2026.12.06"
+NORMS = [
+    {"name": "UCP 600", "edition": "ICC Publication No. 600, ред. 2007"},
+    {"name": "ISBP 821", "edition": "ICC, ред. 2023"},
+    {"name": "MT700 / MT734", "edition": "SWIFT Standards MT, ноябрь 2025 [сверить]"},
+    {"name": "Валютный контроль РУз", "edition": "Закон «О валютном регулировании» (ЗРУ-573, 2019) [сверить редакцию]"},
+    {"name": "Индикаторы TBML", "edition": "FATF/Egmont, Trade-Based Money Laundering: Risk Indicators, 2021"},
+]
+
+# Балл риска: каждая сработавшая находка добавляет вес, веса складываются как вероятности
+# (1 − Π(1 − w)), поэтому балл не выходит за 100 и одна тяжёлая находка весит больше трёх мелких.
+RISK_W = {FLAG: 0.45, BAD: 0.25, WARN: 0.08, ERROR: 0.05}
+RISK_CLS = {"C": 1.2, "D": 1.5, "X": 0.5}  # признаки отмывания и санкции тяжелее, самопроверка легче
+
 VERDICTS = {
     "escalate": "Передать в комплаенс (клиенту не сообщать)",
     "return": "Вернуть на исправление",
@@ -79,10 +94,55 @@ def check(data: dict, ref: Reference) -> dict:
     price = next((f.get("extra") for f in findings if f["rule"] == "R13" and f.get("extra")), None)
     return {
         "package_id": p.id, "verdict": v, "verdict_text": VERDICTS[v], "counts": counts, "missing_core": missing,
+        "risk": risk(findings), "notice": notice(p, findings, v),
         "findings": findings, "price": price, "timeline": timeline(p, findings),
         "docs": [{"id": d.id, "type": d.type, "name": DOC_NAMES.get(d.type, d.type)} for d in p.docs],
-        "classes": CLASSES, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
+        "classes": CLASSES, "rules_version": RULES_VERSION, "norms": NORMS,
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
     }
+
+
+def risk(findings: list[dict]) -> dict:
+    """Балл 0–100 с разбивкой: сколько баллов дала каждая находка. Вердикт не меняет — это ориентир для очереди."""
+    left, parts = 1.0, []
+    for f in findings:
+        w = RISK_W.get(f["status"])
+        if not w:
+            continue
+        w = min(w * RISK_CLS.get(f["cls"], 1.0), 0.9)
+        parts.append({"rule": f["rule"], "title": f["title"], "status": f["status"], "points": round(left * w * 100)})
+        left *= 1 - w
+    score = round((1 - left) * 100)
+    level = "high" if score >= 50 else "medium" if score >= 20 else "low"
+    return {"score": score, "level": level, "level_text": {"high": "высокий", "medium": "средний", "low": "низкий"}[level],
+            "parts": sorted(parts, key=lambda x: -x["points"])}
+
+
+def notice(p: Package, findings: list[dict], v: str) -> dict | None:
+    """Уведомление об отказе по UCP 600 ст. 16(c): одно сообщение со всеми расхождениями сразу.
+
+    Второго шанса нет: расхождение, не названное в уведомлении, банк потом заявить не может (ст. 16(f)).
+    При escalate уведомление не готовим: клиенту нельзя сообщать о передаче в комплаенс.
+    """
+    if v != "return":
+        return None
+    lc = p.one("lc")
+    items = [f for f in findings if f["status"] == BAD and f["cls"] in ("A", "X")]
+    if not items:
+        return None
+    lines = [
+        f"Аккредитив {lc.v('no', '—') if lc else '—'} · пакет {p.id} · документы представлены {ddmm(parse_date(p.presented)) if parse_date(p.presented) else '—'}",
+        "",
+        "Банк отказывается выполнить обязательство по аккредитиву (UCP 600 ст. 16(c)(i)).",
+        "Расхождения (ст. 16(c)(ii)):",
+        *[f"{i}. {f['msg']} [{f['ref']}]" for i, f in enumerate(items, 1)],
+        "",
+        "Документы удерживаются банком до получения дальнейших указаний от предъявителя (ст. 16(c)(iii)(a)).",
+        "Уведомление направляется не позднее пятого банковского дня после дня представления (ст. 16(d)).",
+    ]
+    return {"rule": "UCP 600 ст. 16(c)", "swift": "MT734", "count": len(items),
+            "deadline_note": "не позднее 5 банковских дней после представления (ст. 14(b), 16(d))",
+            "text": "\n".join(lines)}
 
 
 def _ai_notes(p: Package, findings: list[dict]):

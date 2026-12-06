@@ -1,0 +1,161 @@
+{
+ "author": "ИМЯ",
+ "what": "Что я испортил и где, своими словами. Для чистого пакета: что изменено, но допустимо.",
+ "expect": "not_pay",
+ "package": {
+  "package_id": "UZ-2026-0412",
+  "mode": "lc",
+  "presented": "2026-10-06",
+  "check_date": "2026-10-07",
+  "docs": [
+   {
+    "id": "contract",
+    "type": "contract",
+    "fields": {
+     "no": "UZ-K-2026/118",
+     "date": "2026-08-12",
+     "idn": "20260812000118",
+     "seller": "Xi'an Hydro Machinery Co., Ltd.",
+     "buyer": "OOO «Toshkent Nasos Servis»",
+     "currency": "USD",
+     "unit_price": 455,
+     "qty": 100,
+     "amount": 45500,
+     "tolerance_pct": 0,
+     "goods": "Насосы гидравлические шестерённые, модель HP-200"
+    }
+   },
+   {
+    "id": "lc",
+    "type": "lc",
+    "fields": {
+     "no": "ILC-7741",
+     "issued": "2026-08-20",
+     "amount": 46000,
+     "currency": "USD",
+     "tolerance": [
+      0,
+      0
+     ],
+     "qty": 100,
+     "qty_unit": "pcs",
+     "qty_about": false,
+     "latest_ship": "2026-09-25",
+     "expiry": "2026-10-31",
+     "presentation_days": null,
+     "partial": "NOT ALLOWED",
+     "transship": "NOT ALLOWED",
+     "from": "Xi'an",
+     "to": "Tashkent",
+     "goods": "Hydraulic gear pumps model HP-200, 100 PCS",
+     "docs_required": [
+      "invoice",
+      "packing",
+      "rail_waybill",
+      "origin_cert"
+     ],
+     "applicant": "OOO «Toshkent Nasos Servis»",
+     "beneficiary": "Xi'an Hydro Machinery Co., Ltd.",
+     "applicant_country": "UZ",
+     "beneficiary_country": "CN"
+    }
+   },
+   {
+    "id": "invoice",
+    "type": "invoice",
+    "fields": {
+     "no": "INV-0931",
+     "date": "2026-09-23",
+     "contract_no": "UZ-K-2026/118",
+     "idn": "20260812000118",
+     "seller": "Xi'an Hydro Machinery Co., Ltd.",
+     "seller_country": "China",
+     "buyer": "OOO «Toshkent Nasos Servis»",
+     "currency": "USD",
+     "total": 45500,
+     "total_words": "SAY US DOLLARS FORTY FIVE THOUSAND FIVE HUNDRED ONLY",
+     "origin": "China",
+     "lines": [
+      {
+       "goods": "Hydraulic gear pumps model HP-200",
+       "hs": "841360",
+       "qty": 100,
+       "unit": "pcs",
+       "price": 455,
+       "amount": 45500
+      }
+     ]
+    }
+   },
+   {
+    "id": "packing",
+    "type": "packing",
+    "fields": {
+     "date": "2026-09-23",
+     "qty": 100,
+     "unit": "pcs",
+     "net_kg": 2300,
+     "gross_kg": 2632.0,
+     "places": 20
+    }
+   },
+   {
+    "id": "waybill",
+    "type": "rail_waybill",
+    "fields": {
+     "no": "24081577",
+     "issue_date": "2026-09-22",
+     "stamp_date": "2026-09-22",
+     "from": "Xi'an International Port",
+     "to": "Tashkent (Chukursay)",
+     "transship": null,
+     "copy": "original",
+     "gross_kg": 2632.0,
+     "places": 20,
+     "carrier": "China Railway"
+    }
+   },
+   {
+    "id": "origin_cert",
+    "type": "origin_cert",
+    "fields": {
+     "no": "C26110012345",
+     "date": "2026-09-22",
+     "country": "China",
+     "qty": 100,
+     "exporter": "Xi'an Hydro Machinery Co., Ltd."
+    }
+   },
+   {
+    "id": "customs",
+    "type": "customs",
+    "fields": {
+     "no": "26001/021026/0001234",
+     "date": "2026-10-02",
+     "idn": "20260812000118",
+     "hs10": "8413600000",
+     "invoice_value_42": 45500,
+     "customs_value_45": 48230.0,
+     "currency": "USD"
+    }
+   }
+  ],
+  "ledger": [
+   {
+    "date": "2026-08-22",
+    "kind": "payment",
+    "idn": "20260812000118",
+    "currency": "USD",
+    "amount": 13650.0
+   },
+   {
+    "date": "2026-10-02",
+    "kind": "customs",
+    "idn": "20260812000118",
+    "currency": "USD",
+    "amount": 45500,
+    "ref": "customs"
+   }
+  ]
+ }
+}

@@ -142,3 +142,37 @@ def test_broken_pdf_is_clear_error():
     from tradetrace.pdf_extract import extract_pdf
     with pytest.raises(ValueError, match="повреждён"):
         extract_pdf(b"%PDF-1.4\n%%EOF", "broken.pdf")
+
+
+def _demo(sid):
+    from tradetrace.demo import SCENARIOS, demo_reference
+    make = next(m for i, _, _, m in SCENARIOS if i == sid)
+    return check(make()[0], demo_reference())
+
+
+def test_risk_score_bounds_and_order():
+    clean, late, sanc = _demo("clean"), _demo("late"), _demo("sanctions")
+    assert clean["risk"]["score"] == 0 and clean["risk"]["parts"] == []
+    assert 0 < late["risk"]["score"] < sanc["risk"]["score"] <= 100
+    assert sanc["risk"]["level"] == "high"
+
+
+def test_refusal_notice_lists_every_discrepancy_once():
+    res = _demo("swap")
+    n = res["notice"]
+    assert res["verdict"] == "return" and n["swift"] == "MT734"
+    bad_a = [f for f in res["findings"] if f["status"] == "bad" and f["cls"] in ("A", "X")]
+    assert n["count"] == len(bad_a) >= 2
+    for f in bad_a:
+        assert n["text"].count(f["msg"]) == 1
+
+
+def test_no_notice_when_escalated_or_paid():
+    # при передаче в комплаенс клиенту ничего не сообщаем
+    assert _demo("sanctions")["notice"] is None
+    assert _demo("clean")["notice"] is None
+
+
+def test_rules_version_in_every_answer():
+    res = _demo("clean")
+    assert res["rules_version"] and any(n["name"] == "UCP 600" for n in res["norms"])

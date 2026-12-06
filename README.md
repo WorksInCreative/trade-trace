@@ -5,9 +5,10 @@
 
 ```bash
 uv sync                                                   # один раз
-uv run pytest -q                                          # 65 тестов
+uv run pytest -q                                          # 81 тест
 uv run python -m tradetrace.metric --n 1000 --show-fp     # метрика на синтетике
 uv run python -m tradetrace.pdf_roundtrip --n 300         # JSON и PDF дают одно и то же?
+uv run python -m tradetrace.blind                         # слепой тест: tests/blind/*.json
 uv run uvicorn tradetrace.api:app --reload --port 8000    # API + сайт на http://localhost:8000
 ```
 
@@ -27,6 +28,8 @@ uv run uvicorn tradetrace.api:app --reload --port 8000    # API + сайт на 
 | `tradetrace/demo.py` | 9 сценариев из макета на фиксированных данных |
 | `tradetrace/llm.py` | необязательный локальный ИИ (Ollama): поясняет спорное описание товара, статус не меняет |
 | `tradetrace/api.py` | HTTP API для сайта |
+| `tradetrace/blind.py` | слепой тест по пакетам в `tests/blind/` |
+| `web/index.html` | сайт проверяющего (без сборки, один файл) |
 | `reference/*.json` | станции, эталон цен (**синтетический**), курсы, учебный санкционный список |
 | `tools/build_prices.py` | заменить эталон цен данными UN Comtrade |
 
@@ -86,6 +89,9 @@ curl -F files=@invoice.pdf -F files=@packing.pdf -F files=@waybill.pdf -F files=
     "src": [{"path": "invoice.total", "value": 118000, "conf": 1.0, "loc": {"file": "...", "page": 1, "bbox": [...]}}],
     "ai_note": null                                                     // пояснение локальной модели, если включена
   }],
+  "risk": {"score": 54, "level": "high", "level_text": "высокий", "parts": [{"rule": "R13", "points": 54, ...}]},
+  "notice": null,            // при return: {"swift": "MT734", "rule": "UCP 600 ст. 16(c)", "count": 2, "text": "..."}
+  "rules_version": "2026.12.06", "norms": [{"name": "UCP 600", "edition": "..."}],
   "price": {"unit_price_usd": 1180, "per_kg_usd": 51.3, "per_unit": {"p5": 150, "p50": 448, "p95": 900}, ...},
   "timeline": [{"date": "2026-08-12", "label": "12.08.2026", "text": "Контракт ...", "kind": "ok|bad|limit|"}],
   "docs": [{"id": "invoice", "type": "invoice", "name": "Инвойс"}]
